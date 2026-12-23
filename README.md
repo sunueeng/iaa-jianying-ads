@@ -1,18 +1,24 @@
-# IAA 信息流游戏剪辑 · V1.5.1
+# IAA 信息流游戏剪辑 · V1.5.2
 
 面向 Codex 的游戏试玩口播视频制作技能。由 Codex 看片、写稿和选镜，用本地 Python 与 FFmpeg 剪辑，按需配合剪映专业版。适合处理已获授权的游戏录屏与 CP 素材。
 
-**[下载 V1.5.1 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.5.1/iaa-jianying-ads-v1.5.1.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
+**[下载 V1.5.2 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.5.2/iaa-jianying-ads-v1.5.2.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
 
-## V1.5.1 分工修复
+## V1.5.2 口播与混剪
+
+[四篇完整口播示范](iaa-jianying-ads/references/creative.md) · [混剪与镜头复用](iaa-jianying-ads/references/montage.md)
+
+先写有想法、有反应的真人口播，再按段落选取和组合镜头。游戏操作与结果需要真实，吐槽和情绪可跨镜头。允许片内和跨片复用。新增单源连续使用、片内重用、中后段文案相似等提示。保留关键动作保护与原速规则。
+
+## 制作分工
 
 **Codex 是唯一剪辑者。剪映 MCP 可选。** 剪映专业版用于原生朗读、字体字效和需要的其他资源。接好 MCP 不代表允许把任务发给剪映 Agent。没接 MCP 也能由 Codex 在授权后直接操作剪映的文本朗读。已有逐稿核实的剪映原声可以复用，不必反复打开客户端。无原声、无操作权限或缺少资源时，暂停成片，不可替代配音或发起智能剪辑。
 
 [首次安装检查、朗读准备和来源绑定](iaa-jianying-ads/references/start.md) · [批量流程](iaa-jianying-ads/references/batch.md)
 
-旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.5.1。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
+旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.5.2。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
 
-> 请使用 $iaa-jianying-ads V1.5.1，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
+> 请使用 $iaa-jianying-ads V1.5.2，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
 
 ## 在 Windows 安装
 

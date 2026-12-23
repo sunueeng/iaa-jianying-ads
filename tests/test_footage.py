@@ -52,6 +52,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(pairs[0]['matches'][0]['source_seconds'],[1.,2.])
 
     def test_pacing(self):
-        with self.assertRaises(ValueError):pacing(dict(shots=[dict(frames=60),dict(frames=30)],speech_spans=[[0,80]]))
+        plan=dict(shots=[dict(frames=60),dict(frames=30)],speech_spans=[[0,80]])
+        self.assertTrue(pacing(plan))
+        plan['shots'][1]['bridge_reason']='同一段旁白延续到下一轮'
+        self.assertEqual(pacing(plan),[])
+        plan['action_spans']=[[40,70]]
+        with self.assertRaises(ValueError):pacing(plan)
         with self.assertRaises(ValueError):pacing(dict(shots=[dict(frames=60,speed=.65)]))
 if __name__=='__main__':unittest.main()

@@ -213,8 +213,10 @@ def pacing(plan):
     for j,s in enumerate(shots):
         if j and s.get('continuous') is not True:
             cuts.append(pos)
-            if any(a<pos<b for a,b in spans):
-                raise ValueError(f'第 {pos} 帧仍在口播或动作中，请延续当前画面')
+            if any(a<pos<b for a,b in plan.get('action_spans',[])):
+                raise ValueError(f'第 {pos} 帧会打断关键动作，保留操作到结果')
+            if any(a<pos<b for a,b in speech) and not str(s.get('bridge_reason') or '').strip():
+                warnings.append(f'{pos/30:.2f} 秒口播跨镜，实听自然可保留，勿按字切镜')
         speed=s.get('speed',1)*s.get('source_speed',1)
         if not math.isfinite(speed) or speed<=0:raise ValueError('速度参数无效')
         if speed<1:

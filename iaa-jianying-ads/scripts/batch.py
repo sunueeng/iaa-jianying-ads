@@ -76,7 +76,24 @@ def build(plan_file,workspace,draft):
     seal(folder)
     return dict(output=str(folder),reuse=dict(shots=reused,total=len(files),audio=oldmix),warnings=warnings+report['review'])
 
-def creative_review(plan):
+def montage(plan,base=None):
+    groups={};reuses=[]
+    for j,s in enumerate(plan.get('shots',[]),1):
+        origin=s.get('origin') or s
+        file=origin.get('file')
+        if not file:continue
+        key=filekey((base/file).resolve()) if base is not None else file
+        a=origin.get('in',0)
+        b=origin.get('out',a+s['frames']/30*s.get('speed',1))
+        a,b=sorted((a,b))
+        for idx,x,y in groups.setdefault(key,[]):
+            seconds=min(b,y)-max(a,x)
+            if seconds>=.5:
+                reuses.append(dict(shots=[idx,j],seconds=round(seconds,2),reason=s.get('reuse_reason','')))
+        groups[key].append((j,a,b))
+    return dict(sources=len(groups),shots=sum(map(len,groups.values())),reuses=reuses,reason=plan.get('montage_reason',''))
+
+def creative_review(plan,base=None):
     def norm(text):
         return ''.join(ch for ch in text.lower() if ch.isalnum())
     caps=plan['captions']
@@ -92,7 +109,15 @@ def creative_review(plan):
     if not roles:flags.append('核对是否有值得突出的一处关键词')
     if dwell.get('focus',0)>sum(s['frames'] for s in plan['shots'])*.15:
         flags.append('聚焦遮罩占用过长，考虑镜头内自然提示')
-    return dict(opening=opening[:14],primary=max(dwell,key=dwell.get) if dwell else 'clean',
+    edit=montage(plan,base)
+    if edit['sources']==1 and not edit['reason']:
+        flags.append('仅一份原片，比较跨片混剪是否更好；完整操作更顺时保留')
+    if any(not r['reason'] for r in edit['reuses']):
+        flags.append('有片内回用，复核是否有趣或有助理解，可保留')
+    body=norm(''.join(c['text'] for c in caps if c['start']>=90))
+    if sum(body.count(x) for x in ('然后','接着','再来','现在','最后'))>=4:
+        flags.append('复听是否逐镜报幕，换成玩家判断、出招和反应')
+    return dict(body=body,montage=edit,opening=opening[:14],primary=max(dwell,key=dwell.get) if dwell else 'clean',
                 typography=roles,flags=flags)
 
 def compare_creatives(rows):
@@ -104,9 +129,10 @@ def compare_creatives(rows):
         flags.extend(str(r['id'])+' '+x for x in c['flags'])
         for b in rows[:i]:
             d=b['creative_review']
+            if len(c.get('body',''))>=25 and SequenceMatcher(None,d.get('body',''),c['body'],autojunk=False).ratio()>=.68:
+                flags.append(f"{b['id']} 和 {r['id']} 中后段文案近似，检查是否只换了开头")
             if c['opening'] and SequenceMatcher(None,d['opening'],c['opening']).ratio()>=.7:
                 flags.append(f"{b['id']} 和 {r['id']} 前三秒近似，请改变观众要做的决定")
-                break
     if len(rows)>=3:
         for key in ['primary','typography']:
             value,count=Counter(str(r['creative_review'][key]) for r in rows).most_common(1)[0]
@@ -149,7 +175,7 @@ def main():
             plate(*marker,report/f'preview-{len(posters)+1}.png')
             posters.add(marker)
         row['visual']=sorted({e['kind'] for s in plan['shots'] for e in s.get('effects',[]) if e['kind']!='mask'})
-        row['creative_review']=creative_review(plan)
+        row['creative_review']=creative_review(plan,f.parent)
         row['sfx']=plan['sfx']
         row['seconds']=sum(s['frames'] for s in plan['shots'])/30
         row['music']['rendered_input_sha256']=filekey(st.path(f.parent,plan['bgm']))
@@ -160,7 +186,7 @@ def main():
     spans=overlap(job,m.parent,read,filekey)
     save(report/'overlap.json',spans)
     qa=audit(report/'resolved.json')
-    if spans:qa['review'].append(f'{len(spans)} 对源片区间重合，检查 overlap.json')
+    if spans:qa['review'].append(f'{len(spans)} 对源片区间重合，按观感判断是否保留，见 overlap.json')
     qa['review'].extend(compare_creatives(job['items']))
     ids={}
     for row in job['items']:ids.setdefault(row['music']['rendered_input_sha256'],[]).append(row['id'])
