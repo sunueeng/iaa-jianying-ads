@@ -253,6 +253,10 @@ def main():
     p.add_argument('--draft',action='store_true')
     args=p.parse_args();base=args.plan.resolve().parent
     plan=json.loads(args.plan.read_text(encoding='utf-8-sig'))
+    from provenance import verify
+    verify(plan,base)
+    from doctor import require_local
+    require_local(args.output.resolve().parent,args.draft)
     if plan['orientation'] not in ('vertical','horizontal'):raise ValueError('orientation')
     w,h=(720,1280) if plan['orientation']=='vertical' else (1280,720)
     if not plan['shots'] or not plan['captions']:raise ValueError('empty edit')

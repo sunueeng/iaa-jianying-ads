@@ -92,6 +92,8 @@ def collect(run,target,operator,game,draft=False):
         p=Path(row['output']).resolve()
         if not valid(p):raise ValueError('原版校验失败')
         plan=read(p/'plan.json');ori=plan['orientation']
+        from provenance import verify
+        verify(plan,Path(item['edit']).parent)
         if draft and not list(p.glob('IAA-*/draft_content.json')):raise ValueError('原版缺少草稿，请使用 --draft')
         poster=item.get('poster') or job.get('poster')
         if not poster or not Path(poster).is_absolute():raise ValueError('需要已验收的无字海报绝对路径')

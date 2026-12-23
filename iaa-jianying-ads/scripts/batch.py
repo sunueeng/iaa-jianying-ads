@@ -28,6 +28,8 @@ def seal(p):save(p/'verified.json',manifests(p))
 def build(plan_file,workspace,draft):
     base=plan_file.parent
     plan=read(plan_file)
+    from provenance import verify
+    verify(plan,base)
     w,h={'vertical':(720,1280),'horizontal':(1280,720)}[plan['orientation']]
     if not plan['shots'] or not plan['captions']:raise ValueError('empty edit')
     n=sum(s['frames'] for s in plan['shots'])
@@ -37,7 +39,7 @@ def build(plan_file,workspace,draft):
     fonts=[asset(plan[k]) for k in ['font','accent_font'] if k in plan]
     audio={k:plan[k] for k in ('voice','bgm','bgm_in','music_dips','sfx') if k in plan}
     audio['sources']=[asset(plan['voice']),asset(plan['bgm'])]+[asset(c['file']) for c in plan['sfx']]
-    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py']]
+    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py','provenance.py']]
     key=signature([code,plan,files,fonts,audio,draft])
     versions=workspace/'versions';versions.mkdir(exist_ok=True)
     for hit in versions.glob(key[:16]+'-*'):
@@ -127,6 +129,9 @@ def main():
     job['operator']=code(job.get('operator'))
     job['product']=product(job.get('product'))
     job['production_date']=date_stamp()
+    if not args.plan_only:
+        from doctor import require_local
+        require_local(ws,args.draft)
     posters=set()
     for row in job['items']:
         if row.get('product',job['product'])!=job['product']:raise ValueError('不同产品请分批')
@@ -134,6 +139,10 @@ def main():
         if not poster:raise ValueError('请先生成无字海报并填写 poster')
         row['poster']=str(st.path(m.parent,poster))
         f=st.path(m.parent,row['edit']);plan=read(f)
+        if not args.plan_only:
+            from provenance import verify
+            verify(plan,f.parent)
+        row['edit']=str(f.resolve())
         marker=(row['poster'],plan['orientation'])
         row['poster_sha256']=filekey(Path(row['poster']))
         if marker not in posters:

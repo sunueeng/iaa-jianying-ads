@@ -5,7 +5,7 @@
 ## 输入与执行
 
 1. 同一游戏先建一份来源表，记录相对路径、内容哈希、完整玩法区间、风险帧、已用区间、实测音色和文稿对应关系。复用已确认资料；源文件改变后重看受影响部分。抽帧先用一张有编号的小拼图看结构，再对目标动作、切口和标识风险处加密。剪映操作只在本轮允许后集中做，确认生成音频对应稿号，避免重复生成。
-2. 使用 [执行手册](run.md) 中的 batch.json 和 edit.json。batch.json 顶层填 operator、product、poster。每个 items 条目增加 edit 字段，值是相对于 batch.json 的单片剪辑清单路径。用真实的 id、hook、action、music，原曲与渲染输入分开记录。每份 edit.json 的 sfx 中同时提供 family、asset、origin、file、at、frames、db，音效和媒体相对 edit.json 解析。不能使用带不明时长拉伸的预制片段伪装原速。speech_spans 以完整语意为准，action_spans 保护动作结果。
+2. 使用 [执行手册](run.md) 中的 batch.json 和 edit.json。batch.json 顶层填 operator、product、poster。每个 items 条目增加 edit 字段，值是相对于 batch.json 的单片剪辑清单路径。用真实的 id、hook、action、music，原曲与渲染输入分开记录。正式批量渲染时 edit 指向按 [开工检查](start.md) 核验过的已绑定清单。--plan-only 只预检，不代表人声已就绪。每份 edit.json 的 sfx 中同时提供 family、asset、origin、file、at、frames、db，音效和媒体相对 edit.json 解析。不能使用带不明时长拉伸的预制片段伪装原速。speech_spans 以完整语意为准，action_spans 保护动作结果。
 3. 运行 python -B -X utf8 scripts/batch.py batch.json WORK --plan-only。脚本从各剪辑清单提取时间、实际特效和用料。看 plan-check.json 的硬错误和复核项。先看数量、重复组和被标记片号，再决定是否读取该片完整计划。退出 1 需修复；2 表示复核，不要把 2 误判为需要重复重跑的工具异常。脚本不会代替人确认音乐许可。
 4. 用同一命令将 --plan-only 换成 --first --draft，先验证代表性成片。以实际音画检查口播情绪、听感、亮度、动作、节奏，必要时调整。再用 --draft 全量执行，首条可复用。若用户只要 MP4，批处理和审片收集均可省略 --draft。渲染前的工作仍需 Codex 理解游戏、写稿和选镜，脚本不会自动决定创意。
 5. results.json 汇总成功路径、复用计数、错误与警告。无效镜头、音效或字幕先修具体项。已有成功片不重做。用 python -B -X utf8 scripts/review.py WORK/run-实际编号 NEW_REVIEW --draft 生成独立 MP4、审片页与报告。只接受全量成功的记录。只在本地使用含工作信息的记录，交付前核对页面顺序和跳转。原生和适配草稿分别在 output 与 opposite 目录，按 run.md 处理。不要移动它依赖的媒体。
