@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.env*
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+*.png
+*.jpg
+*.zip
+work/
+versions/
+cache/
+visual-cache/
+run-*/

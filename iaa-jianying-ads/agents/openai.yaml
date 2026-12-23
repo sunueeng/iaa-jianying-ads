@@ -1,0 +1,4 @@
+interface:
+  display_name: "IAA 信息流游戏剪辑"
+  short_description: "用剪映原生声音和本地剪辑制作游戏买量视频，检查批次差异与编码"
+  default_prompt: "请用 $iaa-jianying-ads 根据这批游戏素材制作约 30 秒的买量视频，先确认代号，再交付连续编号的横竖双版。"
