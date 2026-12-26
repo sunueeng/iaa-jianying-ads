@@ -2,7 +2,7 @@
 
 ## 选片
 
-在独立项目目录执行 python -B scripts/footage.py index WORK clip1.mp4 clip2.mp4 --count 10。Windows 下用 PowerShell 将文件数组传给 Python，具体见发布页。输入 10 分钟内的单段视频，长录屏先按连续玩法拆段并保留原时间偏移。工作目录与素材分开。输出 index-*/shots.json 与 openings.jpg，S01 对应 sources 第一个文件。先看一张候选图，再按需取原片核对首帧、风险角落与关键动作。预览帧应展示真实玩法。
+在独立项目目录执行 python -B scripts/footage.py index WORK clip1.mp4 clip2.mp4 --count 10。Windows 下用 PowerShell 将文件数组传给 Python，具体见发布页。输入 10 分钟内的单段视频，长录屏先按连续玩法拆段并保留原时间偏移。工作目录与素材分开。输出 index-*/shots.json 与 openings.jpg，S01 对应 sources 第一个文件。先整体看片提炼玩法便签，不把图上的时间顺序交给文案。定稿后再从候选图挑首帧、检查风险角落与关键动作。预览帧应展示真实玩法。
 
 每秒采样三次。明显的亮度变化估计镜头边界，连续长镜头再按约五秒划检索窗口，不按窗口机械切片。每段记录 start、end、peak 秒数、活动度、近静止比例与技术分。分数按运动幅度、灰度对比和连续变化综合排序，过强变化扣分。技术分只帮找值得看的时间点，不是创意质量、吸量概率或广告表现。爆白、菜单、光效也可能高分。静态谜题和选项画面可手动补入，别错过低运动高参与的玩法。
 
@@ -10,7 +10,7 @@
 
 ## 排片
 
-给每个 batch.items 对象写入 opening_type、selling_point、payoff（短标签），并保留 hook、action 和原曲标识。逐条选择一个不同的“看见什么 → 想做什么 → 得到什么”。先定开场和核心玩法，再找中段。批次中换音乐、贴纸、同一位置换皮不单独算新创意。
+给每个 batch.items 对象写入 opening_type、selling_point、payoff（短标签），并保留 hook、action 和原曲标识。从已写好的口播提取玩家动机、玩法与笑点。按整段情绪挑画面，允许同一镜头在不同创意中复用。批次中换音乐、贴纸、同一位置换皮不单独算新创意。
 
 运行 batch.py 的 --plan-only。overlap.json 按源文件内容和使用区间发现至少 0.5 秒的交集。source_seconds 为原片秒数，shot_starts 为两条片内对应镜头的开始秒数。both_open 表示双方镜头都从前三秒内开始。优先人工复核这一组。直接使用原片时按 in、frames、speed 推算。对预剪、变速或倒放的片段，在每个 shots 对象中另加 origin，例如 {"file":"raw/game.mp4","in":12.8,"out":16.2}，路径相对 edit.json，填写所有预处理之前的真实原片范围。单段跨多个来源时先拆分记录。判断重合不改变口播和动作保护规则。
 

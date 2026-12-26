@@ -1,0 +1,215 @@
+"""Local pre-voice checks for Chinese game commentary. No model, editor or network calls."""
+import argparse
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from difflib import SequenceMatcher
+from pathlib import Path
+
+
+def norm(s):
+    return ''.join(c for c in unicodedata.normalize('NFKC', s).casefold() if c.isalnum())
+
+
+def lines_from(path):
+    return [s.strip() for s in path.read_text(encoding='utf-8-sig').splitlines() if s.strip()]
+
+
+# These are audible wording signals, not proof of an action or of humor.
+SEQUENCE = re.compile(r'^(?:大家|咱们|我们|我|玩家|你们|你|这里|在这里)?(?:首先|然后|接着|紧接着|随后|最后|下一步|接下来|现在|此时|此刻|再来|先(?=把|将|点击|向|点|滑|往)|再(?=把|将|点|向|滑|往))')
+SCREEN = re.compile(r'(?:屏幕上方|屏幕下方|画面中|画面里|画面上|我们可以看到|大家可以看到|我们看到|可以看见|左上角|左下角|右上角|右下角|正上方|正下方|左边的|右边的|中间的|前方的|上面的|下方的|这时候|此时|此刻)')
+OP = re.compile(r'(?:点击|点开|点一下|点进|点掉|点选|拖动|拖到|移到|滑动|划到|往[上下左右]|按住|松开|划动|选择|对准|瞄准|消除|合成|收集|获得|使用|完成|收取|摆放|解锁|进入|打开|关掉|放入|放进|移动|射击|发射|过关|通关|收钱|端盘|加桌|升级|雇佣|清理|掉下来|露出|拆掉|装满)')
+DIRECT = re.compile(r'^(?:我们|咱们|玩家|大家|你|我|把|将)?(?:直接|只要|只需|只需要|可以)?(?:点击|点开|点一下|点进|点掉|点选|拖动|移到|滑动|按住|松开|选择|对准|瞄准|收集|使用|摆放|打开|放入|移动|升级|发射|完成|进入|解锁|收钱|端盘|加桌|雇佣|清理|拆掉)')
+FILLER = re.compile(r'^(?:哈++|我去|兄弟们|朋友们|家人们|来来来|哎呀|哎哟|哎|诶|哇|嚯|嘿嘿|好家伙|太爽了吧|太爽了|看好了|走你)+$')
+GENERIC = re.compile(r'^(?:大家好|今天给大家推荐|今天给大家介绍|欢迎来到|这是一款|你敢相信吗|今天给大家带来|还在为|快来体验这款)')
+SELL = re.compile(r'极致体验|沉浸式体验|欲罢不能|老少皆宜|玩法简单易上手|快来下载体验|等你来挑战|精彩纷呈|海量关卡|无限可能|不容错过|前所未有的')
+
+
+def inspect_text(text):
+    if not isinstance(text, str) or not norm(text):
+        raise ValueError('文稿为空或没有可朗读字符')
+    chunks = [norm(s) for s in re.split(r'[。！？!?，,；;、：:\n…]+', text)]
+    parts = [s for s in chunks if s and not FILLER.fullmatch(s)]
+    if not parts:
+        parts = [norm(text)]
+    reasons, notices, samples = [], [], []
+    streak = best = linked = screens = commands = 0
+    for c in parts:
+        seq = bool(SEQUENCE.match(c))
+        ref = bool(SCREEN.search(c))
+        op = bool(OP.search(c))
+        direct = bool(DIRECT.match(c))
+        linked += seq
+        screens += ref
+        commands += direct
+        if direct or (op and (seq or ref)) or (ref and len(c) > 4):
+            streak += 1
+            best = max(streak, best)
+            if len(samples) < 4:
+                samples.append(c[:22])
+        else:
+            streak = 0
+    if best >= 4 or (linked >= 4 and (commands >= 2 or screens >= 2)) or screens >= 5:
+        reasons.append('连续解说画面或操作。只留一个值得演示的动作，其余改写为玩家的动机、误判或回扣')
+    elif best >= 3 or linked >= 3 or screens >= 3:
+        notices.append('核对是否在按录像顺序念操作，删掉中间两步再试读')
+    han=sum('\u3400'<=ch<='\u9fff' for ch in text)
+    if han>=.7*len(norm(text)) and (han<115 or han>145):
+        notices.append(f'中文 {han} 字，若目标约30秒请实测。允许自然短稿，别为字数加废话或慢放')
+    tail=norm(text)[-36:]
+    if len(norm(text))>=55 and not re.search(r'你|大家|谁来|敢不敢|来试|换人|挑战|试一|试试|比一|轮到|来玩|体验|下载|交给|拿去',tail):
+        notices.append('收尾只顾自己玩了？试着把笑点递给观众，让他选、试或挑战')
+    if GENERIC.match(norm(text)):
+        notices.append('把通用寒暄换成具体的怪念头、诱惑或挑战')
+    if len(SELL.findall(norm(text))) >= 2:
+        reasons.append('推广套话过多，改成玩家现在还想试的那一手')
+    if not any(s and not FILLER.fullmatch(s) for s in chunks):
+        reasons.append('只剩感叹词，补上具体的玩法与玩家想法')
+    if re.search(r'\d{1,2}:\d{2}|(?:镜头|画面|旁白|字幕)\s*[一二三四五六七八九十\d]*[：:]', text):
+        reasons.append('混入时间码或分镜标签，朗读前提取纯口播')
+    if len(parts)>=5 and len(set(parts))<.55*len(parts):
+        notices.append('反复念相同短句，核对是否有意回扣')
+    return dict(chars=len(norm(text)), han=han, signals=dict(sequence=linked, screen=screens, longest_chain=best),
+                examples=samples, revise=reasons, listen=notices)
+
+
+def cut_text(text):
+    parts = [norm(s) for s in re.split(r'[。？！?!…]+', text) if norm(s)]
+    cleaned = norm(text)
+    if len(parts) >= 4:
+        return parts[0][:16], ''.join(parts[1:-1]), parts[-1][-13:]
+    return cleaned[:14], cleaned[14:-10], cleaned[-10:]
+
+
+
+def adjacent_events(scripts,explicit=None):
+    if explicit is not None:return load_events(explicit)
+    path=Path(scripts).with_suffix('.events.json')
+    return load_events(path) if path.is_file() else []
+
+
+def load_events(path):
+    if not path:
+        return []
+    value=json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if not isinstance(value,list) or not value:
+        raise ValueError('事件表应为非空数组，每项是一条原片的事件列表')
+    used=set()
+    for src in value:
+        if not isinstance(src,dict) or not isinstance(src.get('events'),list) or not src['events']:
+            raise ValueError('每条原片须包含 events 列表')
+        if not isinstance(src.get('id'),str) or not src['id'].strip() or src['id'] in used:
+            raise ValueError('原片需要不同的 id')
+        used.add(src['id'])
+        for aliases in src['events']:
+            if not isinstance(aliases,list) or not aliases or any(not isinstance(a,str) or len(norm(a))<2 for a in aliases):
+                raise ValueError('每个动作需提供至少一个具体说法，每个说法至少两个可读字符')
+    return value
+
+
+def order_risk(text,sources):
+    """Longest in-order chain of non-overlapping event mentions in a single source."""
+    voice=norm(text)
+    best=None
+    for src in sources:
+        # For a chain of k events retain the earliest possible ending in the voiceover.
+        states={0:(0,[])}
+        for aliases in src['events']:
+            for k,(offset,chain) in sorted(states.items(),reverse=True):
+                ends=[]
+                for alias in aliases:
+                    word=norm(alias)
+                    pos=voice.find(word,offset)
+                    if pos>=0:ends.append((pos+len(word),alias))
+                if ends:
+                    end,alias=min(ends)
+                    if k+1 not in states or end<states[k+1][0]:
+                        states[k+1]=(end,chain+[alias])
+        count=max(states)
+        fraction=count/len(src['events'])
+        priority=(int(count>=5 or (count>=4 and fraction>=2/3)),count,fraction)
+        if best is None or priority>best[0]:
+            best=(priority,dict(source=src['id'],matched=count,available=len(src['events']),chain=states[count][1]))
+    return best[1] if best else None
+
+
+def inspect_order(row,text,sources):
+    result=order_risk(text,sources)
+    if result is None:return
+    row['source_order']=result
+    n=result['matched']
+    if n>=5 or (n>=4 and n/result['available']>=2/3):
+        row['revise'].append('多项动作沿原片顺序出现。保留核心操作，尝试用玩家动机或反差重写中段；若是真实教学或有意叙述可说明保留')
+    elif n>=3:
+        row['listen'].append('多处沿用录屏顺序。检查去掉中间步骤后是否更顺，不要为降低数字打乱因果')
+
+def analyze(lines, sources=()):
+    if not lines:
+        raise ValueError('没有口播稿')
+    results = []
+    for i, text in enumerate(lines):
+        r = inspect_text(text)
+        inspect_order(r,text,sources)
+        r.update(number=i+1, sha256=hashlib.sha256(text.encode('utf-8')).hexdigest())
+        head, body, tail = cut_text(text)
+        for j, previous in enumerate(lines[:i]):
+            if norm(previous) == norm(text):
+                r['revise'].append(f'与第{j+1}稿正文重复，请换一个玩家动机')
+                continue
+            h, b, t = cut_text(previous)
+            if min(len(body),len(b)) >= 24 and SequenceMatcher(None, body, b, autojunk=False).ratio() >= .72:
+                r['revise'].append(f'与第{j+1}稿中段高度相似，换笑点和推进方式，保留必要玩法')
+            if len(head) >= 5 and SequenceMatcher(None, h, head).ratio() >= .8:
+                r['listen'].append(f'与第{j+1}稿起句相似，检查是否同一套路')
+            if len(tail) >= 6 and tail == t:
+                r['listen'].append(f'与第{j+1}稿结尾相同，尝试回扣本条开头')
+        results.append(r)
+    return results
+
+
+def validate(lines, review=None, sources=()):
+    """Return reports and unresolved draft numbers. Notes are for this exact revision."""
+    report = analyze(lines,sources)
+    review = {} if review is None else review
+    if not isinstance(review,dict):
+        raise ValueError('复核记录必须按稿号组织')
+    pending = []
+    for r in report:
+        if not r['revise']:
+            continue
+        note = review.get(str(r['number']))
+        if not (isinstance(note,dict) and note.get('sha256') == r['sha256']
+                and isinstance(note.get('reason'),str) and len(norm(note['reason'])) >= 8):
+            pending.append(r['number'])
+        else:
+            r['retained_reason'] = note['reason']
+    return report,pending
+
+
+def guard(lines, review=None, sources=()):
+    report, pending = validate(lines,review,sources)
+    if pending:
+        details = '；'.join(f"{i}号 {' / '.join(report[i-1]['revise'])}" for i in pending)
+        raise ValueError('配音前先改稿或核实保留理由。'+details+'。运行 copydesk.py 查看具体提示')
+    return report
+
+
+def cli():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('scripts',type=Path,help='UTF-8，每行一篇完整口播')
+    ap.add_argument('--events',type=Path,help='本地独立的源片动作顺序表，不进入配音')
+    ap.add_argument('--review',type=Path,help='已核实的保留理由 JSON')
+    a=ap.parse_args()
+    try:
+        sources=adjacent_events(a.scripts,a.events)
+        rows,pending=validate(lines_from(a.scripts),json.loads(a.review.read_text(encoding='utf-8-sig')) if a.review else None,sources)
+    except (OSError,ValueError) as exc:
+        ap.error(str(exc))
+    print(json.dumps(dict(count=len(rows),sources_checked=len(sources),pending=pending,items=rows),ensure_ascii=False,indent=2))
+    return 2 if pending else 0
+
+
+if __name__=='__main__':
+    sys.exit(cli())

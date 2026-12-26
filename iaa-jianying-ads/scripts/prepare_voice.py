@@ -2,7 +2,9 @@
 from pathlib import Path
 import json,sys,time,uuid,argparse,shutil
 
-def prepare(lines,work,drafts):
+def prepare(lines,work,drafts,review=None,sources=()):
+    from copydesk import guard
+    guard(lines,review,sources)
     import pyJianYingDraft as d
     if not lines or any(not x.strip() for x in lines):raise ValueError('每行一份完整口播稿')
     name='IAA-朗读-'+uuid.uuid4().hex[:10]
@@ -35,5 +37,12 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('scripts',type=Path);p.add_argument('work',type=Path)
     p.add_argument('--drafts',type=Path,help='已核实的剪映草稿根目录；省略则只在工作区生成')
+    p.add_argument('--events',type=Path)
+    p.add_argument('--review',type=Path)
     a=p.parse_args()
-    print(prepare([line.strip() for line in a.scripts.read_text(encoding='utf-8-sig').splitlines() if line.strip()],a.work,a.drafts))
+    from copydesk import lines_from,adjacent_events
+    try:
+        review=json.loads(a.review.read_text(encoding='utf-8-sig')) if a.review else None
+        print(prepare(lines_from(a.scripts),a.work,a.drafts,review,adjacent_events(a.scripts,a.events)))
+    except (ValueError,OSError) as exc:
+        p.error(str(exc))

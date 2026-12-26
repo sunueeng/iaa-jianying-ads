@@ -104,8 +104,10 @@ def creative_review(plan,base=None):
     roles=[st.role(c) for c in caps if st.role(c) not in ('body','guide')]
     flags=[]
     if not opening or caps[0]['start']>=30:flags.append('首秒缺少可读开场，检查首帧动作')
-    if opening.startswith(('大家好','今天给大家','兄弟们今天','今天给你们','这是一款','你敢相信吗')):
-        flags.append('开场铺垫可能太长，先说屏幕上的挑战')
+    from copydesk import inspect_text
+    spoken=(plan.get('production') or {}).get('transcript') or '，'.join(c['text'] for c in caps)
+    copy_report=inspect_text(spoken)
+    flags.extend(copy_report['revise']+copy_report['listen'])
     if not roles:flags.append('核对是否有值得突出的一处关键词')
     if dwell.get('focus',0)>sum(s['frames'] for s in plan['shots'])*.15:
         flags.append('聚焦遮罩占用过长，考虑镜头内自然提示')
@@ -115,9 +117,7 @@ def creative_review(plan,base=None):
     if any(not r['reason'] for r in edit['reuses']):
         flags.append('有片内回用，复核是否有趣或有助理解，可保留')
     body=norm(''.join(c['text'] for c in caps if c['start']>=90))
-    if sum(body.count(x) for x in ('然后','接着','再来','现在','最后'))>=4:
-        flags.append('复听是否逐镜报幕，换成玩家判断、出招和反应')
-    return dict(body=body,montage=edit,opening=opening[:14],primary=max(dwell,key=dwell.get) if dwell else 'clean',
+    return dict(copy_signals=copy_report['signals'],body=body,montage=edit,opening=opening[:14],primary=max(dwell,key=dwell.get) if dwell else 'clean',
                 typography=roles,flags=flags)
 
 def compare_creatives(rows):
@@ -132,7 +132,7 @@ def compare_creatives(rows):
             if len(c.get('body',''))>=25 and SequenceMatcher(None,d.get('body',''),c['body'],autojunk=False).ratio()>=.68:
                 flags.append(f"{b['id']} 和 {r['id']} 中后段文案近似，检查是否只换了开头")
             if c['opening'] and SequenceMatcher(None,d['opening'],c['opening']).ratio()>=.7:
-                flags.append(f"{b['id']} 和 {r['id']} 前三秒近似，请改变观众要做的决定")
+                flags.append(f"{b['id']} 和 {r['id']} 前三秒近似，比较玩家的念头和笑点，锁稿可保留")
     if len(rows)>=3:
         for key in ['primary','typography']:
             value,count=Counter(str(r['creative_review'][key]) for r in rows).most_common(1)[0]
@@ -181,6 +181,20 @@ def main():
         row['music']['rendered_input_sha256']=filekey(st.path(f.parent,plan['bgm']))
         if not row['music'].get('original'):row['music']['original']=str(st.path(f.parent,plan['bgm']))
         else:row['music']['original']=str(st.path(m.parent,row['music']['original']))
+    from copydesk import analyze,load_events
+    event_path=m.parent/job.get('copy_events','scripts.events.json')
+    sources=load_events(event_path) if job.get('copy_events') or event_path.is_file() else []
+    spoken=[]
+    for item in job['items']:
+        plan=read(Path(item['edit']))
+        spoken.append((plan.get('production') or {}).get('transcript') or '，'.join(c['text'] for c in plan['captions']))
+    reports=analyze(spoken,sources)
+    for item,report_row in zip(job['items'],reports):
+        report_row['id']=item['id']
+        flags=item['creative_review']['flags']
+        for finding in report_row['revise']+report_row['listen']:
+            if finding not in flags:flags.append(finding)
+    save(report/'copy-check.json',dict(sources_checked=len(sources),items=reports))
     save(report/'resolved.json',job)
     from footage import overlap,rendered
     spans=overlap(job,m.parent,read,filekey)

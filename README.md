@@ -1,14 +1,18 @@
-# IAA 信息流游戏剪辑 · V1.5.2
+# IAA 信息流游戏剪辑 · V1.6.0
 
 面向 Codex 的游戏试玩口播视频制作技能。由 Codex 看片、写稿和选镜，用本地 Python 与 FFmpeg 剪辑，按需配合剪映专业版。适合处理已获授权的游戏录屏与 CP 素材。
 
-**[下载 V1.5.2 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.5.2/iaa-jianying-ads-v1.5.2.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
+**[下载 V1.6.0 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.6.0/iaa-jianying-ads-v1.6.0.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
 
-## V1.5.2 口播与混剪
+## V1.6.0 先写人话，再混剪
 
-[四篇完整口播示范](iaa-jianying-ads/references/creative.md) · [混剪与镜头复用](iaa-jianying-ads/references/montage.md)
+**建议从一次纯写稿测试开始。** 开一个新会话，点名技能，给玩法或素材即可，不需要复制旧对话。示例：
 
-先写有想法、有反应的真人口播，再按段落选取和组合镜头。游戏操作与结果需要真实，吐槽和情绪可跨镜头。允许片内和跨片复用。新增单源连续使用、片内重用、中后段文案相似等提示。保留关键动作保护与原速规则。
+> 请用 $iaa-jianying-ads 为这个游戏写三条约 30 秒的中文试玩口播。我只要能直接念的稿，不配音。玩法是点击小车让它沿车头方向开，前面有车要先让路，清空停车场就过关。
+
+先按游戏机制写，不照录屏顺序报幕。写稿时先读[完整示范](iaa-jianying-ads/references/creative.md)和[开场策略](iaa-jianying-ads/references/hooks.md)，配音前过[本地稿件检查](iaa-jianying-ads/references/copydesk.md)，定稿后再[按段落混剪](iaa-jianying-ads/references/montage.md)。检查脚本不负责写稿，也不能判断幽默或预测转化率。它提示逐镜复述、只换开头、广告套话和收尾缺少参与感等问题。保留原生配音、双版编号、源片复用和关键动作保护。
+
+旧版本升级后可以直接沿用 UTF-8 文稿。新增 prepare_voice.py 过稿检查。需要保留锁定稿时见上面的检查说明。只查稿使用 Python 标准库即可，正式制作再按下文安装全部依赖。
 
 ## 制作分工
 
@@ -16,9 +20,9 @@
 
 [首次安装检查、朗读准备和来源绑定](iaa-jianying-ads/references/start.md) · [批量流程](iaa-jianying-ads/references/batch.md)
 
-旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.5.2。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
+旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.6.0。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
 
-> 请使用 $iaa-jianying-ads V1.5.2，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
+> 请使用 $iaa-jianying-ads V1.6.0，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
 
 ## 在 Windows 安装
 
