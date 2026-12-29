@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse,hashlib,json,shutil,sys,tempfile
 import studio as st
 from check import audit,inspect
+import safety
 from functools import lru_cache
 
 def sha(p):
@@ -33,13 +34,18 @@ def build(plan_file,workspace,draft):
     w,h={'vertical':(720,1280),'horizontal':(1280,720)}[plan['orientation']]
     if not plan['shots'] or not plan['captions']:raise ValueError('empty edit')
     n=sum(s['frames'] for s in plan['shots'])
-    warnings=st.pacing(plan)
+    safety.validate(plan,base,filekey)
+    warnings=st.pacing(plan)+safety.sound_review(plan)
     def asset(name):return filekey(st.path(base,name))
     files=[asset(s['file']) for s in plan['shots']]
     fonts=[asset(plan[k]) for k in ['font','accent_font'] if k in plan]
     audio={k:plan[k] for k in ('voice','bgm','bgm_in','music_dips','sfx') if k in plan}
     audio['sources']=[asset(plan['voice']),asset(plan['bgm'])]+[asset(c['file']) for c in plan['sfx']]
-    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py','provenance.py']]
+    audio['kept']=[(j,files[j],shot['in'],shot.get('speed',1),shot['frames'],shot['source_audio'])
+                   for j,shot in enumerate(plan['shots']) if safety.sound(shot)]
+    # Audio timing and duration depend on the preceding cuts even if their sound is muted.
+    if audio['kept']:audio['lengths']=[s['frames'] for s in plan['shots']]
+    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py','provenance.py','safety.py']]
     key=signature([code,plan,files,fonts,audio,draft])
     versions=workspace/'versions';versions.mkdir(exist_ok=True)
     for hit in versions.glob(key[:16]+'-*'):
@@ -63,7 +69,8 @@ def build(plan_file,workspace,draft):
     tracks=[(k,folder/f,a,d,db) for k,f,a,d,db in read(sound/'tracks.json')]
     reused=0
     for j,s in enumerate(plan['shots']):
-        src,hit=fetch(signature([code,s,files[j],w,h]),lambda p:st.shot(s,base,p/'clip.mp4',w,h))
+        visual={k:v for k,v in s.items() if k!='source_audio'}
+        src,hit=fetch(signature([code,visual,files[j],w,h]),lambda p:st.shot(s,base,p/'clip.mp4',w,h))
         shutil.copyfile(src/'clip.mp4',folder/f'shot{j}.mp4')
         reused+=int(hit)
     (folder/'list.txt').write_text(''.join(f'file shot{j}.mp4\n' for j in range(len(files))),encoding='utf8')
@@ -158,7 +165,7 @@ def main():
     if not args.plan_only:
         from doctor import require_local
         require_local(ws,args.draft)
-    posters=set()
+    posters=set();seen_audio={}
     for row in job['items']:
         if row.get('product',job['product'])!=job['product']:raise ValueError('不同产品请分批')
         poster=row.get('poster') or job.get('poster')
@@ -168,6 +175,7 @@ def main():
         if not args.plan_only:
             from provenance import verify
             verify(plan,f.parent)
+        row['source_review']=safety.validate(plan,f.parent,filekey,seen_audio)
         row['edit']=str(f.resolve())
         marker=(row['poster'],plan['orientation'])
         row['poster_sha256']=filekey(Path(row['poster']))
@@ -176,6 +184,7 @@ def main():
             posters.add(marker)
         row['visual']=sorted({e['kind'] for s in plan['shots'] for e in s.get('effects',[]) if e['kind']!='mask'})
         row['creative_review']=creative_review(plan,f.parent)
+        row['creative_review']['flags'].extend(safety.sound_review(plan))
         row['sfx']=plan['sfx']
         row['seconds']=sum(s['frames'] for s in plan['shots'])/30
         row['music']['rendered_input_sha256']=filekey(st.path(f.parent,plan['bgm']))
@@ -195,6 +204,7 @@ def main():
         for finding in report_row['revise']+report_row['listen']:
             if finding not in flags:flags.append(finding)
     save(report/'copy-check.json',dict(sources_checked=len(sources),items=reports))
+    save(report/'source-review.json',[dict(id=r['id'],**r['source_review']) for r in job['items']])
     save(report/'resolved.json',job)
     from footage import overlap,rendered
     spans=overlap(job,m.parent,read,filekey)
@@ -233,6 +243,9 @@ def main():
         save(report/'results.json',results)
         print(row['id'],r.get('error',r.get('reuse','plan')),len(r.get('warnings',[])),flush=True)
     if any('error' in r for r in results):return 1
+    if not args.plan_only:
+        save(report/'final-review.json',safety.checklist(report))
+        print('待实听和画面复核',report/'final-review.json')
     if not args.plan_only and len(results)>1:
         pairs=rendered([(r['id'],Path(r['output'])/'review.mp4') for r in results],ws)
         save(report/'visual.json',pairs)

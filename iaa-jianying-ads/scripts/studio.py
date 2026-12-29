@@ -3,6 +3,7 @@ from pathlib import Path
 import sys,json,subprocess as sp,argparse,uuid,time,math,shutil
 from PIL import Image,ImageFont
 from effects import apply
+import safety
 from check import inspect
 WARN='相关场景需达到一定关卡/条件，触发相关支线/奖励玩法'
 def run(*args,cwd=None):
@@ -17,7 +18,7 @@ def path(base,name):
 def shot(s,base,dest,w,h):
     source=path(base,s['file']); n=s['frames']; speed=s.get('speed',1.)
     if speed<=0 or n<=0:raise ValueError('invalid shot duration or speed')
-    effects=s.get('effects',[])
+    effects=safety.masks(s,w,h)+s.get('effects',[])
     for e in effects:
         if not 0<=e['start']<e['end']<=n:raise ValueError(e)
     vf=f'setpts=(PTS-STARTPTS)/{speed},fps=30,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1'
@@ -128,6 +129,7 @@ def cue_start(c):
     return start
 
 def mix(plan,base,folder,n):
+    safety.validate(plan,base)
     sec=n/30; tracks=[]
     for name,key in [('voice','voice'),('music','bgm')]:
         f=path(base,plan[key])
@@ -145,6 +147,7 @@ def mix(plan,base,folder,n):
         target=folder/(name+'.wav')
         run('-ss',start,'-i',f,'-vn','-af',audio,'-t',sec+.1,'-ar',48000,'-ac',2,target)
         tracks.append((name,target,0,n,-8 if key=='bgm' else 0))
+    tracks.extend(safety.extract(plan,base,folder,run))
     args=[];filters=[]
     for i,c in enumerate(plan['sfx']):
         start=cue_start(c);dur=min(n-start,c['frames'])
@@ -263,7 +266,8 @@ def main():
     w,h=(720,1280) if plan['orientation']=='vertical' else (1280,720)
     if not plan['shots'] or not plan['captions']:raise ValueError('empty edit')
     n=sum(s['frames'] for s in plan['shots'])
-    for message in pacing(plan):print(message,file=sys.stderr)
+    safety.validate(plan,base)
+    for message in pacing(plan)+safety.sound_review(plan):print(message,file=sys.stderr)
     folder=args.output.resolve();folder.mkdir(parents=True,exist_ok=False)
     shutil.copy2(args.plan,folder/'plan.json')
     caption_file(plan,base,folder,w,h,n)

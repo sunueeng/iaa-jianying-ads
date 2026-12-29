@@ -72,6 +72,8 @@ def adapt(native,poster,workspace,draft):
         for j,c in enumerate(plan['sfx']):
             a=st.cue_start(c)
             tracks.append(('cue',native/f'cue{j}.wav',a,min(n-a,c['frames']),c['db']))
+        from safety import source_tracks
+        tracks.extend(source_tracks(plan,native))
         st.draft(dest,config,w,h,n,tracks)
     seal(dest)
     return dest
@@ -85,6 +87,8 @@ def collect(run,target,operator,game,draft=False):
     if not re.fullmatch('[0-9]{6}',date):raise ValueError('日期格式错误')
     datetime.strptime(date,'%y%m%d')
     if target.exists():raise FileExistsError(target)
+    from safety import verify_review
+    verify_review(run)
     workspace=run.parent/'adapted';workspace.mkdir(exist_ok=True)
     records=[]
     for j,(item,row) in enumerate(zip(job['items'],results),1):

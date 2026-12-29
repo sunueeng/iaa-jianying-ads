@@ -55,8 +55,9 @@
   "font": "fonts/local.ttf",
   "shots": [
     {"file": "input/shot.mp4", "in": 1.2, "frames": 90, "speed": 1,
+     "screen": {"flag": [], "english_title": [], "english_subtitle": [], "branding": [{"x": 0, "y": 0, "w": 120, "h": 75, "feather": 40, "start": 0, "end": 90}]},
+     "source_audio": {"kind": "mixed", "keep": false},
      "effects": [
-       {"kind": "mask", "x": 0, "y": 0, "w": 120, "h": 75, "feather": 40, "start": 0, "end": 90},
        {"kind": "focus", "path": [[6,310,480],[32,390,510]], "r": 70, "start": 6, "end": 33},
        {"kind": "impact", "x": 400, "y": 510, "start": 64, "end": 72}
      ]}
@@ -66,14 +67,14 @@
     {"start": 44,"end": 90,"text": "看我从旁边绕过去！","hot": true}
   ],
   "sfx": [
-    {"at": 2.12, "file": "audio/contact.wav", "in": 0, "frames": 22, "db": -13}
+    {"at": 2.12, "event": "刀尖碰到盾面", "asset": "shield-1", "family": "金属", "origin": "剪映", "file": "audio/contact.wav", "in": 0, "frames": 22, "db": -13}
   ]
 }
 ```
 
 - 文件路径按清单目录解析，可用绝对路径。竖版 vertical，横版 horizontal。原生时间线内部素材自动等比居中裁剪，跨方向必须用 paired.py 居中套海报，不可将此裁剪直接用于跨方向，主体偏侧先预构图。shots.in 和 bgm_in 用秒，speed 大于 1 表示加速，镜头 frames 为输出帧数，默认 30 秒共 900 帧。原片时长不足时换入点或镜头。预处理时保留源片入出点和真实速度，禁止按目标帧数与源帧数的比例强行拉长短镜头。
 - start 含首帧，end 不含尾帧。特效用镜头局部帧，字幕用整片帧。sfx.at 为整片秒，in 为源音效入点秒，frames 为使用长度，db 为相对分贝。先试听源音量再决定衰减。输入旁白须已定稿，音乐轨自动 −8 dB。以实际音频校准，禁止用短音效空白尾段充数。
-- mask 用左上角坐标；focus 和 bracket 用中心与 r 半径，focus 可设 mag 和 opacity。push 用中心和 mag；impact 用中心和可选 r。trace 必须用 path。任一坐标可用升序 [局部帧,x,y] 路径代替静止 x、y。避免透明度、缩放等参数越界。默认字幕字体资源由用户本机提供，草稿字体选择兰亭圆。工作目录中的字体和媒体不随成品外发。
+- 先读 [源片清洁](safety.md)。旧版 effects 内的 mask 须迁入 screen 对应类别，填入左上角坐标；focus 和 bracket 用中心与 r 半径，focus 可设 mag 和 opacity。push 用中心和 mag；impact 用中心和可选 r。trace 必须用 path。任一坐标可用升序 [局部帧,x,y] 路径代替静止 x、y。避免透明度、缩放等参数越界。默认字幕字体资源由用户本机提供，草稿字体选择兰亭圆。工作目录中的字体和媒体不随成品外发。
 - 脚本输出 review.mp4、处理片段、混音、字幕、计划快照及可选独立草稿。草稿名称默认唯一，素材链接指向工作目录，保持稳定。确认需要安装草稿时，仅将新草稿复制到实际剪映本地草稿目录的未占用子目录，按目标更新新副本 draft_meta_info 的 draft_name、draft_root_path、draft_fold_path。不要改已有草稿、索引或加密内容。需要打开或切换前先满足本轮前台授权。文本动画与限幅器可能与 MP4 有别，渲染进片段的效果需回到计划改参数重做。
 - 交付前运行 python -B -X utf8 scripts/check.py media --orientation vertical A.mp4 B.mp4。横版传 horizontal，混合传 auto 后逐条查方向。检查视频时间戳、时长、几何、编码与音频流，不能识别残余 Logo、静帧内容重复、版权、创意质量或实际投放表现。单片要求适用于单条，合集分开验时长和章节。
 - 失败时保留原输入及已产出版本。诊断首个实际错误并在新输出目录修正，避免重复付费朗读。完成后只给用户必要的成片和验收摘要。

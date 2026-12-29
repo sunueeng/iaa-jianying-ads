@@ -1,8 +1,12 @@
-# IAA 信息流游戏剪辑 · V1.6.0
+# IAA 信息流游戏剪辑 · V1.6.1
 
 面向 Codex 的游戏试玩口播视频制作技能。由 Codex 看片、写稿和选镜，用本地 Python 与 FFmpeg 剪辑，按需配合剪映专业版。适合处理已获授权的游戏录屏与 CP 素材。
 
-**[下载 V1.6.0 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.6.0/iaa-jianying-ads-v1.6.0.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
+**[下载 V1.6.1 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.6.1/iaa-jianying-ads-v1.6.1.zip)** · [技能规则](iaa-jianying-ads/SKILL.md) · [镜头与查重](iaa-jianying-ads/references/footage.md) · [剪辑清单](iaa-jianying-ads/references/run.md)
+
+## V1.6.1 原片清洁与音效
+
+[查看迁移和审核步骤](iaa-jianying-ads/references/safety.md)。英文标题与字幕、国旗、品牌及商店标逐段记录，背景填补后做带羽化的局部模糊。纯游戏音效可选独立保留，原解说和音乐整轨弃用。新增音效要指明具体动作。旧剪辑清单需将 mask 移至 screen，并为每镜补 source_audio、每项音效补 event。交付前必须完成双版 final-review.json 的实际视听复核。工具不自动识别所有旗帜或语种，不保证平台过审。
 
 ## V1.6.0 先写人话，再混剪
 
@@ -20,9 +24,9 @@
 
 [首次安装检查、朗读准备和来源绑定](iaa-jianying-ads/references/start.md) · [批量流程](iaa-jianying-ads/references/batch.md)
 
-旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.6.0。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
+旧版用户请备份并替换整个技能目录，移出重复副本，重开 Codex 会话，确认读到 V1.6.1。旧配置不会自动更新。首次请明确点名本技能，避免误选通用剪辑插件。
 
-> 请使用 $iaa-jianying-ads V1.6.0，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
+> 请使用 $iaa-jianying-ads V1.6.1，先只做首次环境检查，分别报告本地依赖、剪映专业版、MCP、电脑操作能力、音色和字体。不要启动剪映，不生成视频。
 
 ## 在 Windows 安装
 

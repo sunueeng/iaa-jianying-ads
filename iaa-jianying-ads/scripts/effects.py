@@ -1,6 +1,7 @@
 """RGB frame effects in final display coordinates. Frame numbers are zero based."""
 from PIL import Image, ImageFilter, ImageDraw, ImageChops
 import math
+from functools import lru_cache
 
 def ease(x):
     x=max(0,min(1,x))
@@ -16,26 +17,45 @@ def center(e,f):
             return round(x+k*(r-x)),round(y+k*(s-y))
     return tuple(path[-1][1:])
 
+@lru_cache(maxsize=24)
+def feather_mask(width,height,a,b,w,h,f):
+    import numpy as np
+    yy,xx=np.ogrid[:height,:width]
+    dx=np.maximum(0,np.maximum(a-xx,xx-(a+w-1)))
+    dy=np.maximum(0,np.maximum(b-yy,yy-(b+h-1)))
+    k=np.minimum(np.hypot(dx,dy)/f,1)
+    return Image.fromarray(np.rint(255*(1-k*k*(3-2*k))).astype(np.uint8))
+
+def fill_core(im,x,y,right,bottom):
+    # Prefer the cleaner neighbour when text is next to a moving object.
+    import numpy as np
+    if y==0 and bottom==im.height:raise ValueError('没有可用于遮挡的上下背景，请换镜头')
+    def sample(y0,y1):
+        v=np.asarray(im.crop((x,y0,right,y1)),dtype=np.float32)
+        line=np.median(v,axis=0)
+        variation=np.mean(v.std(axis=0))+np.mean(line.std(axis=0))
+        return line,variation
+    top=sample(max(0,y-7),y) if y else None
+    bot=sample(bottom,min(bottom+7,im.height)) if bottom<im.height else None
+    a,va=top or bot
+    b,vb=bot or top
+    if va>vb*2+8:a=b
+    if vb>va*2+8:b=a
+    strip=Image.fromarray(np.stack([a,b]).astype('uint8'))
+    im.paste(strip.resize((right-x,bottom-y),Image.Resampling.BILINEAR),(x,y))
+
 def clean(im,x,y,w,h,feather):
     """Cover entire logo from adjacent pixels before blurring. No original at the core."""
-    f=max(4,int(feather))
+    f=max(8,int(feather))
     if x<0 or y<0 or x+w>im.width or y+h>im.height or min(w,h)<1:
         raise ValueError('mask outside image')
     box=max(0,x-2*f),max(0,y-2*f),min(im.width,x+w+2*f),min(im.height,y+h+2*f)
-    patch=im.crop(box)
     a,b=x-box[0],y-box[1]
-    top=im.crop((x,y-1,x+w,y)) if y else None
-    bottom=im.crop((x,y+h,x+w,y+h+1)) if y+h<im.height else None
-    if top is None and bottom is None:raise ValueError('choose a smaller mask or a different shot')
-    strip=Image.new('RGB',(w,2))
-    strip.paste(top or bottom,(0,0));strip.paste(bottom or top,(0,1))
-    patch.paste(strip.resize((w,h),Image.Resampling.BILINEAR),(a,b))
+    fill_core(im,x,y,x+w,y+h)
+    patch=im.crop(box)
     patch=patch.filter(ImageFilter.GaussianBlur(max(3,min(w,h)*.16)))
-    mask=Image.new('L',patch.size)
-    g=ImageDraw.Draw(mask)
-    g.rectangle((a-f//2,b-f//2,a+w+f//2,b+h+f//2),fill=255)
-    mask=mask.filter(ImageFilter.GaussianBlur(f*.36))
-    ImageDraw.Draw(mask).rectangle((a,b,a+w-1,b+h-1),fill=255)
+    # Opaque core throughout. Fade outward with zero slope at both boundaries.
+    mask=feather_mask(patch.width,patch.height,a,b,w,h,f)
     im.paste(patch,box[:2],mask)
     return im
 
@@ -70,15 +90,32 @@ def focus(im,points,amount):
 
 def apply(im,f,events):
     markers=[];amount=0
-    for e in sorted(events,key=lambda s:s['kind']!='mask'):
+    # Merge contacting cores before sampling background. No masked pixels are sampled.
+    boxes=[]
+    for e in events:
+        if e['kind']!='mask' or not e['start']<=f<e['end']:continue
+        x,y=center(e,f)
+        right,bottom,r=x+e['w'],y+e['h'],e.get('feather',52)
+        j=0
+        while j<len(boxes):
+            l,t,rr,bb,fr=boxes[j]
+            if x>rr or y>bb or right<l or bottom<t:
+                j+=1
+                continue
+            x,y,right,bottom,r=min(x,l),min(y,t),max(right,rr),max(bottom,bb),max(r,fr)
+            boxes.pop(j);j=0
+        boxes.append((x,y,right,bottom,r))
+    if len(boxes)>1:
+        for x,y,right,bottom,_ in boxes:fill_core(im,x,y,right,bottom)
+    for x,y,right,bottom,r in boxes:
+        im=clean(im,x,y,right-x,bottom-y,r)
+    for e in events:
         a,b=e['start'],e['end']
-        if not a<=f<b:continue
+        if e['kind']=='mask' or not a<=f<b:continue
         x,y=center(e,f);kind=e['kind']
         t=(f-a)/max(1,b-a-1)
         u=ease(min((f-a+1)/6,(b-f)/6))
-        if kind=='mask':
-            im=clean(im,x,y,e['w'],e['h'],e.get('feather',52))
-        elif kind=='focus':
+        if kind=='focus':
             markers.append((x,y,e['r'],u,e.get('mag',1.32)))
             amount=max(amount,e.get('opacity',.51))
         elif kind=='push':
