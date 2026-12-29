@@ -5,7 +5,7 @@ from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
 MODEL='Seed Audio 1.5'
-BROWSER=('connect','handoff','resume','open','new','inspect','add','fill','submit','download','recover','finish')
+BROWSER=('subtitles','connect','handoff','resume','open','new','inspect','add','fill','submit','download','recover','finish')
 TRACK=('add','fill','submit','download','recover')
 def read(p):return json.loads(p.read_text('utf-8-sig'))
 def write(p,obj):
@@ -92,6 +92,25 @@ def run(args):
     action=args.action
     cfg=dict(action=action,project=None,page=args.page)
     if not re.fullmatch(r'p[1-9]\d*',args.page):raise ValueError('使用实际返回的页面标签')
+    if action=='status' and not args.id:
+        for row in read(root/'jobs.json'):
+            job=load_job(root,row['id'])
+            print(job['id'],end=' ')
+            status(root,job)
+        return
+    if action=='subtitles':
+        job=load_job(root,args.id)
+        project,_,_=recorded(root,job,'speech')
+        if args.project and project_id(args.project)!=project:raise ValueError('请使用原配音项目')
+        node=read(paths(root,args.id,'speech')[0])['node']
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{4,100}',node):raise ValueError('配音节点标识异常')
+        srt=root/(args.id+'.srt')
+        if srt.exists():
+            from align import parse_srt
+            parse_srt(srt.read_text('utf-8-sig'),job['speech']['input'])
+            print('SRT_ALREADY_PRESENT',args.id)
+            return
+        cfg.update(project=project,node=node,id=args.id,srt=str(srt))
     if action in TRACK+('status','receipt','verify'):
         job=load_job(root,args.id)
         if action=='status':return status(root,job)
@@ -105,9 +124,12 @@ def run(args):
         req,media,dl=paths(root,args.id,args.track)
         prepared=root/(args.id+'-'+args.track+'.filled.json')
         cfg['prepared']=str(prepared)
+        if action in ('add','fill','submit') and any(f.exists() for f in (req,media,dl)):
+            raise ValueError('该轨已有记录，使用 status 和 download，不能重提')
         if action in ('fill','submit','add') and prepared.exists():
             filled=read(prepared)
             if action=='add':raise ValueError('已填稿，请回到对应节点')
+            if filled.get('id')!=args.id or filled.get('track')!=args.track:raise ValueError('填稿标识不匹配')
             if filled['project']!=args.project or filled['spec']!=spec_for(job,args.track):raise ValueError('该稿对应的画布或内容已改变')
             cfg['node']=filled['node']
         if action=='recover':
@@ -135,9 +157,11 @@ def run(args):
         for f in root.glob('*.request.json'):
             saved=read(f)
             if saved.get('project')!=cfg['project']:raise ValueError('批次已有其他项目的记录，请恢复原画布或使用独立目录')
-            if action=='submit' and saved['spec']['prompt']==cfg['spec']['prompt']:raise ValueError('同批已有相同请求，请按原单核对')
+            if action=='submit' and (saved['spec']['prompt']==cfg['spec']['prompt'] or saved.get('node')==cfg['node']):raise ValueError('同批已有相同请求，请按原单核对')
     if action=='inspect' and args.project:cfg['project']=project_id(args.project)
     if action=='new':
+        if any(root.glob('*.filled.json')) or any(root.glob('*.download.json')):
+            raise ValueError('已存在节点记录，请先核对原项目')
         if not args.name or not args.name.strip() or len(args.name)>80:raise ValueError('指定 --name 项目名称')
         cfg['name']=args.name
         cfg['newRecord']=str(root/'created-project.json')
@@ -153,6 +177,11 @@ def run(args):
     result=subprocess.run([exe,'nodejs','-e',"await import('"+uri+"')"],timeout=120)
     if result.returncode:raise ValueError('工作台操作未完成，检查现有页面与记录；提交结果不明时不可重试生成')
     if action in ('download','recover') and media.exists():print(finalize_download(root,job,args.track))
+    if action=='subtitles':
+        if not srt.exists():raise ValueError('原节点暂无 SRT，保留音频，本地转写校准，不重发')
+        from align import parse_srt
+        parse_srt(srt.read_text('utf-8-sig'),job['speech']['input'])
+        print('SRT_VERIFIED',args.id)
     if action=='finish':(root/'space.txt').rename(logs/(cfg['space']+'.closed.txt'))
 if __name__=='__main__':
     a=argparse.ArgumentParser(description=__doc__)
@@ -164,4 +193,3 @@ if __name__=='__main__':
     a.add_argument('--transcript',type=Path)
     try:run(a.parse_args())
     except (ValueError,OSError,KeyError,subprocess.SubprocessError) as e:a.error(str(e))
-

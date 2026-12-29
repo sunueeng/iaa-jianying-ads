@@ -7,16 +7,23 @@
 3. 先试听工作台原始人声和纯音乐。口播按实际内容校准，核对首句、玩法、包袱、结尾下载引导、是否把指令念出和有无串稿。实际听到的内容与原稿核对后记录在 WORK/ID.txt。单纯技术检测不算试听。只有两轨试听通过才能运行以下步骤。若无法试听，保留原件，说明听感待核。
 
     python scripts/workbench.py receipt WORK --id ID --transcript WORK/ID.txt --listened
+    python scripts/workbench.py subtitles WORK --page PAGE --id ID
+    python scripts/align.py WORK --id ID --lines WORK/ID.lines.txt
+
+有原节点字幕时，在当前画布内执行 subtitles。它按语音回执定位节点，仅下载对应的 SRT。WORK/ID.lines.txt 由 Codex 从已核对的完整口播稿拆出，每行是一个字幕单元，保留原话和标点，不加时间码、序号或标题。align.py 先验整篇和顺序，再按 SRT 语句及实际发声时间分配字幕，输出 settings.json，其中包括配音、配乐路径、总帧数、speech_spans 和 captions。按口播重音补 role、emphasis，核对开头、包袱和下载引导。原 SRT 与音频保留。配音超过 32 秒且安静间隙较长时，先压缩超过约 0.37 秒的安静间隙，再视情况微调人声语速，画面仍用原速。需要保留停顿时用 --keep-pauses。复听如有咬字或情绪问题，优先放宽时间。
+
+没有 SRT 或字幕有误时，不重新计费。可按实听修正并通过 --srt 指定新的 SRT，也可用下列原速流程并按声音另做断句。
+
     python scripts/mixprep.py WORK --id ID
 
-4. mixprep 保留原声正常速度，输出独立目录及 settings.json。取 voice、bgm 的实际路径和 frames 排时间线。配乐按原件长度做小幅节奏适配，严重短缺时先复听和处理乐句，不重复发单。音乐在 studio 混音时统一降低 8 dB。按真实语音设置字幕、speech_spans、action_spans 和音效，见 [制作手册](run.md)。edit 文件、回执和 jobs.json 放在同一级目录。先绑定再做片。
+4. 两种流程选一种。mixprep 保留原声正常速度，输出独立目录及 settings.json。取 voice、bgm 的实际路径和 frames 排时间线。配乐按原件长度做小幅节奏适配，严重短缺时先复听和处理乐句，不重复发单。音乐在 studio 混音时统一降低 8 dB。按真实语音设置字幕、speech_spans、action_spans 和音效，见 [制作手册](run.md)。edit 文件、回执和 jobs.json 放在同一级目录。先绑定再做片。
 
     python scripts/receive.py WORK/jobs.json WORK/ID.receipt.json WORK/ID.edit.json WORK/ID.bound.json
     python scripts/batch.py WORK/batch.json WORK/build --draft --plan-only
     python scripts/batch.py WORK/batch.json WORK/build --draft --first
     python scripts/batch.py WORK/batch.json WORK/build --draft
 
-batch.json 中的条目 id 对应 jobs 中的字符串稿号，edit 指向 ID.bound.json。music.original 指向 ID-music.mp3 原件，source_id 取回执 music_ref。只做一条时 --first 产物完整可直接复核，不必重复执行。V1.8 的 --draft 只写本地 timeline.json、ASS、独立音轨和镜头，不依赖外部编辑软件。按 safety.md 复查两版，使用 review.py 收集，按需用 recompose.py 在副本重导。交付时说明实际音色、配乐、字体、检查边界及授权待核项。
+batch.json 中的条目 id 对应 jobs 中的字符串稿号，edit 指向 ID.bound.json。music.original 指向 ID-music.mp3 原件，source_id 取回执 music_ref。只做一条时 --first 产物完整可直接复核，不必重复执行。V1.8.1 的 --draft 只写本地 timeline.json、ASS、独立音轨和镜头，不依赖外部编辑软件。按 safety.md 复查两版，使用 review.py 收集，按需用 recompose.py 在副本重导。交付时说明实际音色、配乐、字体、检查边界及授权待核项。
 
 ## 已有原件与其他受支持浏览器
 

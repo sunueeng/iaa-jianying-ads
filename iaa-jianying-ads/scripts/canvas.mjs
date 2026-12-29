@@ -31,6 +31,10 @@ async function enter(p){
   const any=s=>newProject.test(s)||landing.test(s)||needsLogin.test(s)
   if(new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
   let s=await observe(p,any)
+  if(!any(s)&&s.includes('正在加载 Agent 首页')){
+    try{await p.waitForSelector('text=正在加载 Agent 首页',{state:'hidden',timeout:8000})}catch{}
+    s=await observe(p,any)
+  }
   if(new URL(await p.url()).origin!==new URL(home).origin||needsLogin.test(s))return info('LOGIN_REQUIRED')
   if(landing.test(s)&&!newProject.test(s)){
     const first=s.split('\n').find(l=>landing.test(l))
@@ -43,17 +47,22 @@ async function enter(p){
     return info('HOME_READY',{account:'请核对本人账号',audio:'尚未验证节点权限',billing:'未生成'})
   return info('HOME_UNVERIFIED',{hasHome:s.includes('个人中心'),hasProjects:s.includes('新建项目'),loading:s.includes('加载'),next:'检查登录、权限或页面加载状态，不能视为可生成'})
 }
+function canvasStatus(s){
+  if(/扫码登录|请登录|登录过期|登录后继续/.test(s))return 'LOGIN_REQUIRED'
+  if(/项目暂时无法打开|项目不存在|权限不足|无权访问|没有权限/.test(s))return 'ACCESS_REQUIRED'
+  if(!s.includes('添加节点')||/加载中|正在打开画布|正在加载画布/.test(s))return 'CANVAS_UNVERIFIED'
+  return /已保存|正在保存|保存中|音频台词和声音指令|拖动播放进度/.test(s)?'CANVAS_READY':'CANVAS_UNVERIFIED'
+}
 async function inspect(p){
   if(new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
   try{await p.waitForSelector('button[aria-label="添加节点"]',{timeout:7000})}catch{}
-  const s=await observe(p,x=>/添加节点|扫码登录|请登录|全能配音|权限不足/.test(x))
+  const s=await observe(p,x=>canvasStatus(x)!=='CANVAS_UNVERIFIED')
   if(new URL(await p.url()).origin!==new URL(home).origin||/扫码登录|请登录|登录过期/.test(s))return info('LOGIN_REQUIRED')
   const id=projectOf(await p.url())
   if(cfg.project)check(id===cfg.project,'画布不匹配')
   const nodes=await p.evaluate(()=>[...document.querySelectorAll('.canvas-node.canvas-node-audio[data-node-id]')].map(n=>({id:n.dataset.nodeId,selected:n.classList.contains('is-selected'),player:!!n.querySelector('[data-canvas-audio-player]'),srt:n.querySelector('a')?.innerText==='SRT 字幕'})))
   const hasModel=s.includes('Seed Audio 1.5')&&s.includes('全能配音')
-  info(/权限不足|无权访问|没有权限/.test(s)?'ACCESS_REQUIRED':
-    id&&s.includes('添加节点')?'CANVAS_READY':'CANVAS_UNVERIFIED',
+  info(id?canvasStatus(s):'CANVAS_UNVERIFIED',
     {project:id,page:p.label,nodes,seedControls:hasModel,generateButton:s.includes('生成音频'),download:s.includes('下载音频'),
     saved:s.includes('已保存'),running:s.includes('"生成中"'),failed:/生成失败|余额不足|配音失败/.test(s),
     duration:(s.match(/"\d\d:\d\d"/g)||[]).slice(-6),audioNodes:s.split('\n').filter(l=>l.trim()==='"音频"').length})
@@ -129,7 +138,7 @@ async function main(){
     try{await created.waitForSelector('button[aria-label="添加节点"]',{timeout:10000})}catch{}
     const view=await observe(created,x=>x.includes('双击更改画布命名'))
     const project=projectOf(await created.url())
-    check(project&&view.includes('未命名画布')&&view.includes('节点 0'),'请核实新建项目，勿重复创建')
+    check(canvasStatus(view)!=='ACCESS_REQUIRED'&&project&&view.includes('未命名画布')&&view.includes('节点 0'),'请核实新建项目，勿重复创建')
     await once(cfg.newRecord+'.id',{project,page:created.label})
     info('PROJECT_CREATED',{project,page:created.label})
     await created.dblclick(ref(view,/双击更改画布命名/))
@@ -138,6 +147,25 @@ async function main(){
     return inspect(created)
   }
   check(projectOf(await p.url())===cfg.project,'指定画布与当前画布不一致')
+  const stateName=canvasStatus(await snap(p))
+  check(stateName==='CANVAS_READY',stateName+'：先核对本人原画布，勿重新生成')
+  if(action==='subtitles'){
+    const link=await p.evaluate(id=>{
+      const node=[...document.querySelectorAll('.canvas-node[data-node-id]')].find(n=>n.dataset.nodeId===id)
+      return node&&[...node.querySelectorAll('a')].find(a=>a.innerText.trim()==='SRT 字幕')?.href
+    },cfg.node)
+    if(!link)return info('SRT_UNAVAILABLE',{id:cfg.id})
+    const url=new URL(link)
+    check(url.origin===new URL(home).origin&&url.pathname.endsWith('/subtitles/srt'),'字幕不是原工作台下载链接')
+    const partial=cfg.srt+'.part-'+Date.now()
+    const response=await p.fetch(url.href,{saveAs:partial})
+    check(response.status===200,'原字幕下载未完成，勿重新生成')
+    const data=await fs.readFile(partial,'utf8')
+    check(data.includes(' --> ')&&!/<html/i.test(data),'字幕格式异常')
+    await fs.copyFile(partial,cfg.srt,1)
+    await fs.unlink(partial)
+    return info('SRT_SAVED',{id:cfg.id})
+  }
   if(action==='add'){
     const s=await snap(p)
     check(!s.includes('"生成中"')&&!s.includes('登录过期'),'等待原单或恢复登录')
@@ -205,5 +233,3 @@ async function main(){
   }
 }
 await main()
-
-

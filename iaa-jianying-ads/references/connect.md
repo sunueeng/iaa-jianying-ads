@@ -8,7 +8,7 @@
 
 ## Codex 执行
 
-1. 定位实际加载的 iaa-jianying-ads/SKILL.md，确认 V1.8。若出现旧版，先定位同名副本和加载优先级，不同时使用两版。每批使用独立、只属于该用户的 WORK 目录，不能用 Skill 目录、共享盘或同事的工作目录。下文示例从 Skill 根目录执行，WORK 换成带引号的绝对路径。恢复原单时必须使用原 WORK。
+1. 定位实际加载的 iaa-jianying-ads/SKILL.md，确认 V1.8.1。若出现旧版，先定位同名副本和加载优先级，不同时使用两版。每批使用独立、只属于该用户的 WORK 目录，不能用 Skill 目录、共享盘或同事的工作目录。下文示例从 Skill 根目录执行，WORK 换成带引号的绝对路径。恢复原单时必须使用原 WORK。
 2. 找可用 Python 3.11+，包括 Codex 自带解释器。运行 python -B -X utf8 scripts/doctor.py WORK。检查 Pillow、NumPy、ffmpeg、ffprobe、libass、libx264、AAC、两款随包字体、可写目录和可用空间。渲染依赖缺失不妨碍单独测试连接。优先在 WORK/.venv 创建隔离环境并用同一个解释器执行 -m pip install -r requirements.txt，不替换全局依赖。FFmpeg 和 ffprobe 缺失时按用户设备和权限补齐或指向现有工具。doctor 只探测本地环境，ready_for_production=false 不能当登录失败。
 3. 线上工作台入口为 https://dn-img.vigame.cn/ 。优先使用当前会话已连接、确实支持同一工作台双音频节点和原件下载的官方工具。此前核对的动能画布 dn.cjs 0.3.0 只支持图、视频生成，CLI 配对不是前置步骤，不要为配音绑定它。若版本变化可先看 --help。随包 workbench.py 是本地网页操作助手，使用 ego-browser 的可见网页和本人登录态，不是官方生成 API。
 4. 有 ego-browser 时先读本机对应 Skill 和 ego-browser skill 的当前操作说明。确认宿主准许这类网页操作。检查随包 canvas.mjs 后再通过 workbench.py 调用。只从可信安装目录运行。采用 Windows 本轮验证的 Node 脚本入口，无需另开桌面或模拟系统键鼠。助手将每轮脚本写入 WORK/.rounds，可能含文案，只供本机，禁止上传或复用提交脚本。
@@ -17,7 +17,7 @@
 ## 按实际状态处理
 
 - LOGIN_REQUIRED 或需要扫码、验证码、SSO 同意时，先运行 python scripts/workbench.py handoff WORK。请组员在刚打开的官方页面用本人账号登录，按页面选择飞书等可用方式；完成后回复“已登录”。不代办认证。得到回复再执行 python scripts/workbench.py resume WORK；不要创建第二个任务空间。已经在画布则用 inspect 复核项目。遇到不属于官方流程的域名或异常跳转先停下核实。
-- HOME_UNVERIFIED 或 CANVAS_UNVERIFIED 先等页面完成加载，用原 WORK 再执行 connect 或 inspect。若仍不确定，读取当前界面的导航和提示，不能盲点或重复创建。ACCESS_REQUIRED 时说明具体缺少账号、画布、音频节点还是模型权限。余额不足只提示，不能替用户充值或换账号。
+- HOME_UNVERIFIED 或 CANVAS_UNVERIFIED 先等页面完成加载，用原 WORK 再执行 connect 或 inspect。若仍不确定，读取当前界面的导航和提示，不能盲点或重复创建。ACCESS_REQUIRED 时先读工作台实际提示。如果只显示“项目不存在或当前账号无权访问”，说明两种原因尚未区分。停止该画布的新增和提交，先核对账号及项目归属，保留现有本地回件。余额不足只提示，不能替用户充值或换账号。
 - HOME_READY 可结束纯连接检查。仅在制作任务中通过新画布或用户指定画布确认 CANVAS_READY、seedControls、按钮与可用余额。未选节点时 seedControls=false 很常见。只有选中空音频节点看到 Seed Audio 1.5、全能配音、声音参数、生成音频，才能报告具备提交入口。权限与真正回件仍要分开说。
 - BROWSER_MISSING 时，先检查宿主是否已有能在后台操作该站的受支持浏览器工具。若有，用可见界面走同一流程，遵守宿主登录接管规则。无可用工具时按本机 ego-browser 的安装说明或 https://lite.ego.app/ 处理安装和首次设置，完成后重新检测。安装权限或登录必须由本人完成时只请求这个步骤。不要把本机专有路径、登录凭据、已填模板或不受支持的默认浏览器当连接方案。
 - 若使用其他受支持的浏览器，在 [双节点操作](seed.md) 中用相同的两个 prompt、模式与参数。只对用户授权的本人项目操作。不能直接运行本助手时记录真实项目和节点、点击前保存请求意图、下载原件并核对格式与摘要，按 [回件](start.md) 的人工导入字段绑定。不可为了绕开不明订单切换浏览器再提交。

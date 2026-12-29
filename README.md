@@ -1,8 +1,10 @@
-# IAA 游戏剪辑 · V1.8 素材工作台版
+# IAA 游戏剪辑 · V1.8.1 素材工作台版
 
-**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.0.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
+**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.1.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
 
 由 Codex 看素材、写游戏口播、选镜头和完成横竖版剪辑。使用动能素材工作台的 Seed Audio 1.5 生成游戏解说和原创器乐配乐。沿用历史安装名 iaa-jianying-ads，**不需要剪映、剪映 MCP 或剪映字体缓存**。
+
+V1.8.1 增加整批回件状态检查、原节点 SRT 下载和口播停顿对时。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
 
 ## 第一次使用
 

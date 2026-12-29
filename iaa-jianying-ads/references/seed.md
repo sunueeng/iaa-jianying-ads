@@ -13,7 +13,7 @@
 
 ## 网页助手
 
-同一个 WORK 只配一个项目。不要并发操作同一画布。先运行 status，看到已有文件就走下方续接。制作时允许新建项目才执行 new。只做连接检查到 HOME_READY 即止。
+同一个 WORK 只配一个项目。不要并发操作同一画布。先运行 python scripts/workbench.py status WORK 看全批。逐条只处理未完成的稿号和轨道。制作时允许新建项目才执行 new。只做连接检查到 HOME_READY 即止。
 
     python scripts/workbench.py status WORK --id ID
     python scripts/workbench.py new WORK --name "产品 · 批次 · 配音和配乐"
@@ -32,7 +32,11 @@
 - 画布出现生成中、计费确认、异常或网络超时后，先看原节点与历史记录。inspect 以适当间隔复查。NOT_READY 只说明下载入口尚未出现。完成时下载控件必须是当前唯一目标，保存的文件须能完整解码。工作台提供 SRT 时优先从原节点获取并核对，缺失时本机转写并按实际停顿校正，不能用字数均分替代。
 - 换成 --track music 重复该流程，提示词取 music.prompt。语音和音乐下载后逐条试听。音乐只要有旁白、误读提示或夹杂明显人声，就不能作为纯音乐交付。实际用量以工作台账单为准。
 
-## 中断恢复
+## 批次与中断恢复
+
+每条依次处理 speech 和 music。先核实工作目录及原项目，按请求记录中的 node 查对应音频节点，不用整个画布的生成图标或时长来判断。一次仅执行本轮获准的条数。出现等待、连接中断或结果异常时，先保存当前进度，不自动补发。口播完成后可运行 python scripts/workbench.py subtitles WORK --page PAGE --id ID 获取原始字幕。同一任务的两版共用音频与字幕时间轴。
+
+- 若 N 条里已有 K 条获认可，只做 N−K 条。比如同产品已交付到 22，补九条创意时用 first_serial=23，新片编到 40。合并审片时复制已认可的成品，核对内容哈希，保留其编号。原批和追加批使用各自的画布记录。不要把旧成品重新投入生成。
 
 - 每轨 *.request.json 在点击前排他写入，即便没有返回成功也是待核。禁止删除记录重投或通过新目录、换号或换模型绕过。填稿成功时 *.filled.json 保留原节点；只填未提交时可回到该节点核对后继续。status 显示 check_original_no_resubmit 时只能查询、取回已有结果。原单明确失败且已确认未扣费、用户允许另一次生成时，另立有记录的修订任务。
 - 浏览器关闭后用同一 WORK 重新 connect，再执行 python scripts/workbench.py open WORK --project PROJECT。查看 inspect 中的节点列表，原单在本机已有请求记录用 download；已知线上成品且本机没有记录时用 python scripts/workbench.py recover WORK --project PROJECT --page PAGE --id ID --track speech --node NODE。该命令只会选中原节点、比对原始提示和模型、下载已完成的音频。音乐传 music。两条音轨不能依赖文件名、时长或排序盲配。
