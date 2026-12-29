@@ -1,10 +1,12 @@
-# IAA 游戏剪辑 · V1.8.2 素材工作台版
+# IAA 游戏剪辑 · V1.8.3 素材工作台版
 
-**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.2.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
+**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.3.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
 
 由 Codex 看素材、写游戏口播、选镜头和完成横竖版剪辑。使用动能素材工作台的 Seed Audio 1.5 生成游戏解说和原创器乐配乐。沿用历史安装名 iaa-jianying-ads，**不需要剪映、剪映 MCP 或剪映字体缓存**。
 
-V1.8.2 支持先提交整批配音，再统一收件。上一条仍在排队或生成时可提交下一条。配乐按独立授权分批处理。平台实际并发数由工作台决定。见 [批量音频操作](iaa-jianying-ads/references/seed.md)。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
+V1.8.3 将成片集中到交付日文件夹，按北京时间命名。例如 261229 里只有 720x1280 和 1280x720 两个文件夹。审片页、工程和其他资料留在外层。加 --zip 可生成可直接分发的同结构压缩包。
+
+支持先提交整批配音，再统一收件。上一条仍在排队或生成时可提交下一条。配乐按独立授权分批处理。平台实际并发数由工作台决定。见 [批量音频操作](iaa-jianying-ads/references/seed.md)。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
 
 ## 第一次使用
 

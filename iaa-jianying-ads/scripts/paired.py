@@ -83,16 +83,53 @@ def first_serial(job):
     if type(n)!=int or n<1 or n%2!=1:raise ValueError('first_serial 必须为正奇数，标记本批第一支竖版的文件序号')
     return n
 
-def collect(run,target,operator,game,draft=False):
+def publish_files(target,records,day,archive=False):
+    """Only size-matched MP4s go in the date folder and its optional ZIP."""
+    import zipfile
+    if not re.fullmatch('[0-9]{6}',day):raise ValueError('交付日期格式错误')
+    datetime.strptime(day,'%y%m%d')
+    dims={f'{w}x{h}' for w,h in DIMS.values()}
+    names=set();counts={d:0 for d in dims}
+    for r in records:
+        fields=r['file'].split('/')
+        if len(fields)!=3 or fields[0]!=day or fields[1] not in dims or not re.fullmatch(r'[A-Za-z0-9]{1,24}-[0-9]{8,}\.mp4',fields[2]):
+            raise ValueError('成片必须位于日期目录的对应尺寸子目录')
+        if r['file'].casefold() in names:raise ValueError('成片路径重复')
+        names.add(r['file'].casefold());counts[fields[1]]+=1
+    if not records or len(set(counts.values()))!=1:raise ValueError('横竖版数量不完整')
+    folder=target/day
+    bundle=target/(day+'.zip')
+    if folder.exists() or (archive and bundle.exists()):raise FileExistsError(folder)
+    target.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.packing-',dir=target) as tmp:
+        stage=Path(tmp)
+        for r in records:
+            f=stage/r['file'];f.parent.mkdir(parents=True,exist_ok=True)
+            origin=Path(r['version'])/'review.mp4'
+            shutil.copyfile(origin,f)
+            if filekey(origin)!=filekey(f):raise IOError(f)
+        if archive:
+            with zipfile.ZipFile(stage/bundle.name,'x',compression=zipfile.ZIP_STORED) as z:
+                for r in records:z.write(stage/r['file'],r['file'])
+            with zipfile.ZipFile(stage/bundle.name) as z:
+                if z.testzip() or set(z.namelist())!={r['file'] for r in records}:raise IOError('压缩包核验失败')
+        if folder.exists() or (archive and bundle.exists()):raise FileExistsError(folder)
+        (stage/day).rename(folder)
+        if archive:(stage/bundle.name).rename(bundle)
+    print(folder)
+
+def collect(run,target,operator,game,draft=False,archive=False):
     game=product(game);operator=code(operator)
     job=read(run/'resolved.json');results=read(run/'results.json')
     if len(results)!=len(job['items']) or not results:raise ValueError('仅接受完整批次')
     if job.get('operator') and code(job['operator'])!=operator:raise ValueError('使用者代号不一致')
     if job.get('product') and product(job['product'])!=game:raise ValueError('产品名不一致')
-    date=job.get('production_date') or date_stamp()
+    day=date_stamp()
+    date=job.get('production_date') or day
     if not re.fullmatch('[0-9]{6}',date):raise ValueError('日期格式错误')
     datetime.strptime(date,'%y%m%d')
-    if target.exists():raise FileExistsError(target)
+    if target.exists() and (not target.is_dir() or any((target/f).exists() for f in (day,'审片.html','index.json','checks.json'))):
+        raise FileExistsError('已有交付或审片文件，请使用新的批次父目录 '+str(target))
     from safety import verify_review
     verify_review(run)
     workspace=run.parent/'adapted';workspace.mkdir(exist_ok=True)
@@ -119,16 +156,11 @@ def collect(run,target,operator,game,draft=False):
             qc=inspect(version/'review.mp4',direction)
             if qc['errors']:raise ValueError(qc)
             w,h=DIMS[direction];dim=f'{w}x{h}'
-            records.append(dict(file=dim+'/'+name,id=f'{seq:02} '+('竖' if h>w else '横'),action=item['action'],
+            records.append(dict(file=day+'/'+dim+'/'+name,id=f'{seq:02} '+('竖' if h>w else '横'),action=item['action'],
                 music=item['music'].get('song') or item['music'].get('source_id','待核'),seconds=qc['seconds'],
                 script=' '.join(c['text'] for c in plan['captions']),version=str(version),creative=item['id']))
+    publish_files(target,records,day,archive)
     save(run/'paired.json',records)
-    target.mkdir(parents=True,exist_ok=False)
-    for r in records:
-        f=target/r['file'];f.parent.mkdir(exist_ok=True)
-        origin=Path(r['version'])/'review.mp4'
-        shutil.copyfile(origin,f)
-        if filekey(origin)!=filekey(f):raise IOError(f)
     from review import page
     page(target,[{k:v for k,v in r.items() if k!='version'} for r in records],run)
     return records
@@ -137,7 +169,8 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('run',type=Path);ap.add_argument('destination',type=Path)
     ap.add_argument('--draft',action='store_true')
+    ap.add_argument('--zip',action='store_true',help='在日期目录旁生成仅含双版成片的同名 ZIP')
     args=ap.parse_args()
     run=args.run.resolve();job=read(run/'resolved.json')
     game=product(job.get('product'));operator=code(job.get('operator'))
-    collect(run,args.destination.resolve()/game,operator,game,args.draft)
+    collect(run,args.destination.resolve()/game,operator,game,args.draft,args.zip)

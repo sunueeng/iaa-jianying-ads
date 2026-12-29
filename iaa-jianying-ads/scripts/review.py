@@ -9,9 +9,10 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('run',type=Path);ap.add_argument('folder',type=Path)
     ap.add_argument('--draft',action='store_true')
+    ap.add_argument('--zip',action='store_true',help='在日期目录旁生成仅含双版成片的同名 ZIP')
     a=ap.parse_args();run=a.run.resolve();job=read(run/'resolved.json')
     game=product(job.get('product'))
-    collect(run,a.folder.resolve()/game,code(job.get('operator')),game,a.draft)
+    collect(run,a.folder.resolve()/game,code(job.get('operator')),game,a.draft,a.zip)
 
 def page(target,records,run):
     save(target/'index.json',records)
