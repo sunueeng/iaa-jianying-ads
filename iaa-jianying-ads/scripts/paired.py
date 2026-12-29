@@ -68,6 +68,7 @@ def adapt(native,poster,workspace,draft):
     if test['errors'] or test['frames']!=n or audio_hash(native/'review.mp4')!=audio_hash(dest/'review.mp4'):raise ValueError(test)
     save(dest/'qc.json',test)
     if draft:
+        shutil.copyfile(native/'mix.wav',dest/'mix.wav')
         tracks=[('voice',native/'voice.wav',0,n,0),('music',native/'music.wav',0,n,-8)]
         for j,c in enumerate(plan['sfx']):
             a=st.cue_start(c)
@@ -77,6 +78,11 @@ def adapt(native,poster,workspace,draft):
         st.draft(dest,config,w,h,n,tracks)
     seal(dest)
     return dest
+def first_serial(job):
+    n=job.get('first_serial',1)
+    if type(n)!=int or n<1 or n%2!=1:raise ValueError('first_serial 必须为正奇数，标记本批第一支竖版的文件序号')
+    return n
+
 def collect(run,target,operator,game,draft=False):
     game=product(game);operator=code(operator)
     job=read(run/'resolved.json');results=read(run/'results.json')
@@ -98,16 +104,16 @@ def collect(run,target,operator,game,draft=False):
         plan=read(p/'plan.json');ori=plan['orientation']
         from provenance import verify
         verify(plan,Path(item['edit']).parent)
-        if draft and not list(p.glob('IAA-*/draft_content.json')):raise ValueError('原版缺少草稿，请使用 --draft')
+        if draft and not (p/'timeline.json').is_file():raise ValueError('原版缺少草稿，请使用 --draft')
         poster=item.get('poster') or job.get('poster')
         if not poster or not Path(poster).is_absolute():raise ValueError('需要已验收的无字海报绝对路径')
         opposite=Path(row['opposite'])
         if not valid(opposite):raise ValueError('请重跑批处理以恢复适配版')
-        if draft and not list(opposite.glob('IAA-*/draft_content.json')):raise ValueError('适配版草稿缺失')
+        if draft and not (opposite/'timeline.json').is_file():raise ValueError('适配版草稿缺失')
         info=read(opposite/'layout.json')
         if Path(info['original'])!=p or info['orientation']!=layout(ori)[0]:raise ValueError('适配来源与原片不匹配')
         versions={ori:p,layout(ori)[0]:opposite}
-        for seq,direction in enumerate(('vertical','horizontal'),start=2*j-1):
+        for seq,direction in enumerate(('vertical','horizontal'),start=first_serial(job)+2*(j-1)):
             version=versions[direction]
             name=f'{operator}-{date}{seq:02}.mp4'
             qc=inspect(version/'review.mp4',direction)

@@ -69,7 +69,7 @@ def audit(file):
             bank.add(asset);classes.add(kind)
             if not cue.get('origin'):review.append(key+' 音效来源缺失')
         if len(classes)<3:review.append(key+' 音效类别少，核对关键动作')
-        if not any(c.get('origin')=='剪映' for c in cues):review.append(key+' 未使用剪映原生音效')
+        if not cues:review.append(key+' 核对关键动作是否需要补音效')
         families.update(classes)
         for other,assets in banks:
             if bank and len(bank&assets)/len(bank|assets)>=.8:review.append(other+' / '+key+' 音效组合高度相似')

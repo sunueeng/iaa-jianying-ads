@@ -1,0 +1,209 @@
+// Loaded with a per-round cfg from workbench.py, inside ego-browser nodejs.
+const fs=await import('node:fs/promises')
+const home='https://dn-img.vigame.cn/'
+const existing=(await listTaskSpaces()).find(x=>x.name===cfg.space)
+const stop=m=>{throw Error(m)}
+const check=(b,m)=>{if(!b)stop(m)}
+const info=(status,extra={})=>console.log(JSON.stringify({status,...extra}))
+const once=async(path,obj)=>fs.writeFile(path,JSON.stringify({...obj,at:new Date().toISOString()},null,2),{flag:'wx'})
+const snap=async page=>page.snapshot({scope:'full_page'})
+async function observe(page,match){
+  let s=''
+  for(let i=0;i<5;i++){s=await snap(page);if(match(s))break}
+  return s
+}
+function ref(s,match){
+  const lines=s.split('\n').filter(l=>match.test(l)&&/@\d+/.test(l))
+  check(lines.length===1,'无法唯一定位 '+match.source+'，请按当前快照核对，不要重复生成')
+  return lines[0].match(/@\d+/)[0]
+}
+function projectOf(raw){
+  const u=new URL(raw)
+  if(u.origin!==new URL(home).origin)return null
+  const id=u.searchParams.get('projectId')||new URLSearchParams(u.hash.split('?')[1]||'').get('projectId')
+  return /^[0-9a-f-]{36}$/i.test(id||'')?id.toLowerCase():null
+}
+const trusted=async p=>{check(new URL(await p.url()).origin===new URL(home).origin,'请在工作台官方页面操作')}
+async function enter(p){
+  const newProject=/button[^\n]*"新建项目"/
+  const landing=/button @\d+ "开始设计"/
+  const needsLogin=/登录工作台|飞书登录|扫码登录|请登录|重新登录|登录后继续|验证码|登录过期/
+  const any=s=>newProject.test(s)||landing.test(s)||needsLogin.test(s)
+  if(new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
+  let s=await observe(p,any)
+  if(new URL(await p.url()).origin!==new URL(home).origin||needsLogin.test(s))return info('LOGIN_REQUIRED')
+  if(landing.test(s)&&!newProject.test(s)){
+    const first=s.split('\n').find(l=>landing.test(l))
+    await p.click(first.match(/@\d+/)[0])
+    try{await p.waitForSelector('role:button[name="新建项目"]',{timeout:5500})}catch{}
+    s=await observe(p,x=>newProject.test(x)||needsLogin.test(x))
+  }
+  if(needsLogin.test(s)||new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
+  if(newProject.test(s)&&/个人中心|个人菜单/.test(s)&&/本人最近项目|最近项目|项目列表/.test(s))
+    return info('HOME_READY',{account:'请核对本人账号',audio:'尚未验证节点权限',billing:'未生成'})
+  return info('HOME_UNVERIFIED',{hasHome:s.includes('个人中心'),hasProjects:s.includes('新建项目'),loading:s.includes('加载'),next:'检查登录、权限或页面加载状态，不能视为可生成'})
+}
+async function inspect(p){
+  if(new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
+  try{await p.waitForSelector('button[aria-label="添加节点"]',{timeout:7000})}catch{}
+  const s=await observe(p,x=>/添加节点|扫码登录|请登录|全能配音|权限不足/.test(x))
+  if(new URL(await p.url()).origin!==new URL(home).origin||/扫码登录|请登录|登录过期/.test(s))return info('LOGIN_REQUIRED')
+  const id=projectOf(await p.url())
+  if(cfg.project)check(id===cfg.project,'画布不匹配')
+  const nodes=await p.evaluate(()=>[...document.querySelectorAll('.canvas-node.canvas-node-audio[data-node-id]')].map(n=>({id:n.dataset.nodeId,selected:n.classList.contains('is-selected'),player:!!n.querySelector('[data-canvas-audio-player]'),srt:n.querySelector('a')?.innerText==='SRT 字幕'})))
+  const hasModel=s.includes('Seed Audio 1.5')&&s.includes('全能配音')
+  info(/权限不足|无权访问|没有权限/.test(s)?'ACCESS_REQUIRED':
+    id&&s.includes('添加节点')?'CANVAS_READY':'CANVAS_UNVERIFIED',
+    {project:id,page:p.label,nodes,seedControls:hasModel,generateButton:s.includes('生成音频'),download:s.includes('下载音频'),
+    saved:s.includes('已保存'),running:s.includes('"生成中"'),failed:/生成失败|余额不足|配音失败/.test(s),
+    duration:(s.match(/"\d\d:\d\d"/g)||[]).slice(-6),audioNodes:s.split('\n').filter(l=>l.trim()==='"音频"').length})
+}
+async function selected(p,checkText){
+  await trusted(p)
+  check(projectOf(await p.url())===cfg.project,'不是指定画布，停止')
+  const s=await snap(p)
+  check(!/登录过期|无权访问|权限不足|余额不足/.test(s),'需要本人恢复权限或余额')
+  const data=await p.evaluate(()=>{
+    const el=[...document.querySelectorAll('[aria-label="音频台词和声音指令"]')].filter(n=>n.getClientRects().length)
+    const label=k=>[...document.querySelectorAll('button[aria-label="'+k+'"]')].filter(n=>n.getClientRects().length).map(n=>n.innerText.trim())
+    return {node:el[0]?.closest('.canvas-node[data-node-id]')?.dataset.nodeId,inputs:el.length,text:el[0]?.innerText||'',model:label('音频生成模型'),mode:label('音频生成模式')}
+  })
+  check(data.inputs===1&&data.model.length===1&&data.mode.length===1&&data.model[0]===cfg.spec.model&&data.mode[0]===cfg.spec.mode,'请选择唯一目标音频节点，核对 Seed Audio 1.5 / 全能配音')
+  check(data.node&&(!cfg.node||cfg.node===data.node),'节点不匹配，按原节点标识恢复')
+  if(checkText)check(data.text.trim().replaceAll('\r','')===cfg.spec.prompt,'当前节点内容与该稿该轨不匹配，停止')
+  return {s,data}
+}
+async function panel(p,label){
+  await p.evaluate(label=>{
+    const n=document.querySelectorAll('.canvas-node.is-selected[data-node-id]')
+    if(n.length!==1)throw Error('选择唯一节点')
+    const targets=[...n[0].querySelectorAll('button[aria-label]')].filter(e=>e.getAttribute('aria-label')===label&&e.getClientRects().length)
+    if(targets.length!==1||targets[0].disabled)throw Error('参数入口不可用')
+    targets[0].click()
+  },label)
+}
+async function parameters(p,set){
+  const s=await snap(p)
+  if(!s.includes('dialog "声音参数"'))await panel(p,'声音参数')
+  const block=async()=> (await snap(p)).split('dialog "声音参数"').pop().split('aria-label="生成音频"')[0]
+  let b=await block()
+  check(b.includes('44.1 kHz')&&b.includes('MP3'),'请在声音参数中设置 MP3 和 44.1 kHz')
+  const speed=ref(b,/role:spinbutton\[name="语速"\]/)
+  if(set)await p.fill(speed,String(cfg.spec.speed))
+  const subtitle=cfg.spec.subtitles
+  if(set&&!b.includes('] "'+subtitle+'"')){
+    await panel(p,'字幕')
+    await p.click(ref(await block(),new RegExp('role:option\\[name="'+subtitle+'"\\]')))
+  }
+  b=await block()
+  const val=key=>b.match(new RegExp('name="'+key+'"[^\\n]*\\n\\s*"(-?\\d+)"'))?.[1]
+  check(val('语速')===String(cfg.spec.speed)&&val('音量')==='0'&&val('音调')==='0'&&b.includes('] "'+subtitle+'"'),'声音参数与备稿不符，暂停')
+  await panel(p,'声音参数')
+}
+async function main(){
+  const action=cfg.action
+  if(!existing&&action!=='connect')stop('任务空间已关闭，请 connect 后以 open 回到原画布')
+  if(existing?.ownership==='agentDelegatedToUser'&&action!=='resume')stop('当前用户接管中，等待用户完成登录')
+  const task=!existing?await createTaskSpace(cfg.space):
+    action==='resume'&&existing.ownership==='agentDelegatedToUser'?await takeOverTaskSpace(cfg.space):await useTaskSpace(cfg.space)
+  if(action==='finish'){await task.finish({keep:[]});return info('FINISHED')}
+  if(action==='handoff'){await task.handOff();return info('USER_LOGIN')}
+  const p=task.page(cfg.page)
+  if(action==='connect'||action==='resume'){
+    if(!existing||await p.url()==='about:blank')await p.goto(home)
+    if(projectOf(await p.url()))return inspect(p)
+    return enter(p)
+  }
+  if(action==='open'){
+    await p.goto(home+'#canvasWorkspace?projectId='+cfg.project)
+    return inspect(p)
+  }
+  if(action==='inspect')return inspect(p)
+  await trusted(p)
+  if(action==='new'){
+    const s=await snap(p)
+    const btn=ref(s,/button[^\n]*"新建项目"/)
+    await once(cfg.newRecord,{name:cfg.name})
+    const result=await p.click(btn)
+    const created=task.page(result.popups?.[0]?.label||cfg.page)
+    try{await created.waitForSelector('button[aria-label="添加节点"]',{timeout:10000})}catch{}
+    const view=await observe(created,x=>x.includes('双击更改画布命名'))
+    const project=projectOf(await created.url())
+    check(project&&view.includes('未命名画布')&&view.includes('节点 0'),'请核实新建项目，勿重复创建')
+    await once(cfg.newRecord+'.id',{project,page:created.label})
+    info('PROJECT_CREATED',{project,page:created.label})
+    await created.dblclick(ref(view,/双击更改画布命名/))
+    const name=ref(await snap(created),/input\[aria-label="画布命名"\]/)
+    await created.fill(name,cfg.name);await created.press(name,'Enter')
+    return inspect(created)
+  }
+  check(projectOf(await p.url())===cfg.project,'指定画布与当前画布不一致')
+  if(action==='add'){
+    const s=await snap(p)
+    check(!s.includes('"生成中"')&&!s.includes('登录过期'),'等待原单或恢复登录')
+    await p.click(ref(s,/button.*aria-label="添加节点"/))
+    await p.click(ref(await snap(p),/role:menuitem\[name="音频"\]/))
+    return inspect(p)
+  }
+  if(action==='fill'){
+    const {s,data}=await selected(p,false)
+    check(!data.text.trim()||data.text.trim()===cfg.spec.prompt,'节点已有其他内容，禁止覆盖')
+    check(!s.includes('"生成中"')&&!s.includes('下载音频'),'仅在新建的空音频节点填稿')
+    if(!data.text.trim())await p.fill(ref(s,/role:textbox\[name="音频台词和声音指令"\]/),cfg.spec.prompt)
+    await parameters(p,true)
+    const confirmed=await selected(p,true)
+    check(confirmed.data.node===data.node,'编辑期间切换了节点')
+    const binding={id:cfg.id,track:cfg.track,project:cfg.project,node:data.node,spec:cfg.spec}
+    if(cfg.node)check(cfg.node===data.node,'已在不同节点备稿')
+    else await once(cfg.prepared,binding)
+    return info('FILLED_NOT_SUBMITTED',{id:cfg.id,track:cfg.track,node:data.node})
+  }
+  if(action==='submit'){
+    check(cfg.authorized===true&&cfg.node,'请先核对填稿和本轮授权')
+    await selected(p,true)
+    await parameters(p,false)
+    const {s,data}=await selected(p,true)
+    check(!s.includes('下载音频')&&!s.includes('"生成中"')&&!/生成失败|等待中|正在提交/.test(s),'当前节点非可提交状态，核对原单')
+    const generate=ref(s,/button.*aria-label="生成音频"/)
+    check(!s.split('\n').find(l=>l.includes(generate+' '))?.includes('disabled'),'生成按钮不可用')
+    await once(cfg.request,{project:cfg.project,id:cfg.id,track:cfg.track,spec:cfg.spec,node:data.node,stage:'intent_before_click'})
+    await p.click(generate)
+    const result=await snap(p)
+    return info(result.includes('"生成中"')?'SUBMITTED':'CHECK_ORIGINAL',{paidOutcome:'unverified',retry:false})
+  }
+  if(action==='download'||action==='recover'){
+    const state=await p.evaluate(id=>{
+      const n=[...document.querySelectorAll('.canvas-node.canvas-node-audio[data-node-id]')].find(n=>n.dataset.nodeId===id)
+      if(!n)return null
+      const r=n.getBoundingClientRect()
+      const x=r.x+Math.min(20,r.width*.1),y=r.y+Math.min(14,r.height*.14)
+      return {selected:n.classList.contains('is-selected'),x,y,safe:document.elementFromPoint(x,y)?.closest('.canvas-node')===n}
+    },cfg.node)
+    check(state,'未找到原节点，请核对工作台原画布')
+    if(!state.selected){
+      check(state.safe,'原节点未在视口内，先定位原节点')
+      await p.mouse.click(state.x,state.y,{label:'选择原音频节点'})
+    }
+    const {s}=await selected(p,true)
+    if(!s.includes('下载音频'))return info('NOT_READY',{retryGeneration:false})
+    ref(s,/button.*aria-label="下载音频"/)
+    if(action==='recover')await once(cfg.request,{project:cfg.project,id:cfg.id,track:cfg.track,spec:cfg.spec,node:cfg.node,stage:'recovered_existing_node'})
+    const dl=p.waitForEvent('download',{timeout:30000})
+    await p.evaluate(()=>{
+      const links=[...document.querySelectorAll('button[aria-label="下载音频"]')].filter(n=>n.getClientRects().length)
+      if(links.length!==1||links[0].disabled)throw Error('请选中唯一已完成节点')
+      links[0].click()
+    })
+    const item=await dl
+    const partial=cfg.media+'.part-'+Date.now()
+    await item.saveAs(partial)
+    check(!(await item.failure()),'下载未完成，从原单重取')
+    await fs.copyFile(partial,cfg.media,1)
+    await fs.unlink(partial)
+    const subtitle=cfg.track==='speech'&&s.includes('SRT 字幕')
+    info('SAVED',{id:cfg.id,track:cfg.track,subtitle})
+  }
+}
+await main()
+
+

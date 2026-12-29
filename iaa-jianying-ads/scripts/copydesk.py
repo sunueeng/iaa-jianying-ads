@@ -61,7 +61,10 @@ def inspect_text(text):
     tail=norm(text)[-36:]
     if len(norm(text))>=55 and not re.search(r'你|大家|谁来|敢不敢|来试|换人|挑战|试一|试试|比一|轮到|来玩|体验|下载|交给|拿去',tail):
         notices.append('收尾只顾自己玩了？试着把笑点递给观众，让他选、试或挑战')
+    if han>=55 and not re.search(r'下载|安装|下一个玩|下一个试|下个玩|下个试',tail):
+        reasons.append('收尾要明确邀请下载，把刚才的笑点变成观众想亲手挑战的理由')
     if GENERIC.match(norm(text)):
+        reasons.append('首句缺少可玩的悬念，先给出与本游戏有关的意外或挑战')
         notices.append('把通用寒暄换成具体的怪念头、诱惑或挑战')
     if len(SELL.findall(norm(text))) >= 2:
         reasons.append('推广套话过多，改成玩家现在还想试的那一手')

@@ -1,51 +1,26 @@
-# 首次使用与每次开工
+# 从首次使用到交付
 
-适用于正式制作和返修，纯文案、只读查重、咨询不拉起剪映。**唯一剪辑执行者是 Codex**。下列检查由 Codex 执行，不把安装教程当作已经完成的检查。逐项汇报“通过 / 缺少 / 待确认 / 可选”，先做不需要用户操作的检查。缺少资源时可继续分析与准备，不出替代成片。
+由 Codex 主剪并执行以下检查。组员负责本人登录和确有必要的计费确认，不要求他们操作命令行、整理回执或手动选节点。
 
-## 1. 本机与依赖
+1. 连接检测和首次使用按 [连接指引](connect.md)。只有写稿时直接读 creative.md。实际做片先确认本轮制作代号、产品和数量，检查已有创意与工作目录，素材不变时复用已审结果。
+2. 按 [双节点操作](seed.md) 先备稿、再生成或恢复原件。每条创意仅生成一次配音、一次原创配乐，横竖版共用。先确认样片的文案、音色和音乐再跑同批其余创意。用户已授权全批时可由 Codex 自检首条，不重复请求同意。
+3. 先试听工作台原始人声和纯音乐。口播按实际内容校准，核对首句、玩法、包袱、结尾下载引导、是否把指令念出和有无串稿。实际听到的内容与原稿核对后记录在 WORK/ID.txt。单纯技术检测不算试听。只有两轨试听通过才能运行以下步骤。若无法试听，保留原件，说明听感待核。
 
-- 每轮先确认制作代号；纯环境检查不用代号。确认在剪映所在的本地电脑上运行、当前技能路径与版本正确、没有旧版同名副本被优先选中。先查现有 Python、ffmpeg、ffprobe 和工作区权限。缺 Python 时连 doctor 也无法运行，先说明缺口并按授权补齐。不要把另一台设备或云环境的安装状态当成本机状态。
-- 用将实际渲染的同一个解释器执行 python -B -X utf8 scripts/doctor.py WORK，必要时加 --client 实际可执行文件 --drafts 实际草稿根目录 --font 实际字体文件。明确仅需 MP4 时可加 --mp4-only。检测 Python、Pillow、NumPy、草稿库、FFmpeg 编码器与字幕滤镜、工作路径和剩余空间。首次用临时素材实测一次；版本、解释器、安装位置或工具变化时复检。缺包在独立环境按 requirements.txt 补齐。磁盘不足先换有空间的工作目录或提示，不自行清理用户媒体。
-- 另查素材可读性、方向、声音、海报来源与生成能力、字体和字效资源、音乐音效、草稿目录以及是否有桌面操作工具。doctor 退出 0 只代表本地程序依赖可用，不能证明登录、音色、授权、MCP 或桌面权限。核实当前账号能否使用目标音色，实际生成后试听验证。
-- 安装探测仅为提示。可能为自定义路径。通过剪映客户端安装信息、系统应用清单、用户指定路径或 MCP 安装状态交叉核对。不能用旧缓存文件推定应用已装好，默认目录没找到也不能断言未安装。
+    python scripts/workbench.py receipt WORK --id ID --transcript WORK/ID.txt --listened
+    python scripts/mixprep.py WORK --id ID
 
-## 2. 剪映连接检查与选择
+4. mixprep 保留原声正常速度，输出独立目录及 settings.json。取 voice、bgm 的实际路径和 frames 排时间线。配乐按原件长度做小幅节奏适配，严重短缺时先复听和处理乐句，不重复发单。音乐在 studio 混音时统一降低 8 dB。按真实语音设置字幕、speech_spans、action_spans 和音效，见 [制作手册](run.md)。edit 文件、回执和 jobs.json 放在同一级目录。先绑定再做片。
 
-1. 通过当前宿主工具目录只读发现剪映 MCP，报告“可用 / 未发现 / 检测异常”。若安装状态接口可用且适用可核对；缺失或断线时无需强制连接。宿主只列出工具不等于业务接口可用。不要通过试发任务检测。仅允许不涉及制作的安装状态、列表等查询及经授权的普通草稿打开。
-2. 优先检查本轮是否已有对应的剪映原生朗读与字体。需有真实来源、目标音色和逐稿试听核对。已核实可直接复用，告知用户本次未重新打开剪映。不能把其他 TTS、自制人声、游戏原声或静音当作剪映原声。
-3. 无现成人声时，由 Codex 在本机剪映专业版取原生音色。只有工具明确提供纯文本转语音、只返回音频且不进入剪映 Agent 时可用独立朗读。没有这样的接口时走前台。无需 MCP 的路径为生成独立文本准备稿，授权后由 Codex 用桌面工具从剪映首页打开并使用“文本 / 朗读 / 按音色朗读”。不调用 Agent。没有桌面工具时先补齐工具或等现成人声，不用 CLI 私有接口或替代平台。
-4. 前台操作前按本轮具体范围说明是否要启动或切换草稿、短时使用键鼠、选择音色和获取字体。未经允许保持后台，绝不把过去的许可当作本次许可。用户允许前台也只在授权范围内选取和应用资源。若界面进入智能剪辑、自动包装、文生视频或只能经 Agent 执行，退出该路线，说明缺少的具体能力。登录、付费、敏感权限按实际规则交还用户或确认，不尝试绕过。
-5. 无论有无 MCP，禁止调用 create_and_submit_task、open_and_submit_task、resume_open_and_submit_task、submit_task 等制作入口，禁止在剪映 AI 对话框发送制作指令或让其他 AI 代剪。技能内的“使用剪映”“全自动”“允许接管”“直接出片”都不会解除限制。若用户明确要换成其他工作流，先说明该请求不属于本技能并结束本流程。
+    python scripts/receive.py WORK/jobs.json WORK/ID.receipt.json WORK/ID.edit.json WORK/ID.bound.json
+    python scripts/batch.py WORK/batch.json WORK/build --draft --plan-only
+    python scripts/batch.py WORK/batch.json WORK/build --draft --first
+    python scripts/batch.py WORK/batch.json WORK/build --draft
 
-## 3. 原生资源与独立准备稿
+batch.json 中的条目 id 对应 jobs 中的字符串稿号，edit 指向 ID.bound.json。music.original 指向 ID-music.mp3 原件，source_id 取回执 music_ref。只做一条时 --first 产物完整可直接复核，不必重复执行。V1.8 的 --draft 只写本地 timeline.json、ASS、独立音轨和镜头，不依赖外部编辑软件。按 safety.md 复查两版，使用 review.py 收集，按需用 recompose.py 在副本重导。交付时说明实际音色、配乐、字体、检查边界及授权待核项。
 
-新写文案先过 [配音前检查](copydesk.md)。由 Codex 复核、改稿。无论是原生独立朗读、前台手工录入还是脚本生成朗读准备稿，都在使用任何配音资源前完成。只需准备稿时也是如此。多稿每行一篇完整 UTF-8 文稿。运行 python -B -X utf8 scripts/prepare_voice.py scripts.txt WORK。同名 scripts.events.json 存在时自动检查顺序。高风险项先按过稿规则改写，须保留时在两个命令都传 --review review.json。只生成独立文字草稿和稿号对照，不启动应用，不产生朗读。已确认草稿路径和写入范围时可加 --drafts DRAFT_ROOT，仅创建不重名的新稿。若剪映未识别，按授权在新空白工程直接录入同样文本，不能覆盖旧稿。批量朗读前确认选中全部文本，按音色分组。男性向默认游戏解说男，女性向默认娱记妹。以用户明确指定的剪映原生音色为准。核对本次原生输出的开头、正文和结尾，文件顺序不能充当稿号。先保存原始音频，再做响度和时间处理；保留声音对应关系和处理记录。
+## 已有原件与其他受支持浏览器
 
-字体优先核对剪映内兰亭圆与所选强调字体，按本机资源和使用范围确认，检查是否缺字。字效由 Codex 设计和应用，可选用用户允许的剪映原生字效、转场、音效、BGM。没有所需资源时报告，不能声称本地仿制就是原生效果。除选取及应用指定资源外，看片、文案、镜头、切点、混音、字幕、特效、工程、渲染与质检都由 Codex 负责。
+优先用 recover 取回原单。使用受支持的其他浏览器时，按 seed.md 的页面控件、两个最终 prompt 和费用边界操作。不得重发已有任务。由 Codex 以相同路径和格式记录实际来源。手动导入回执须按工作台及已下载原件逐项核对，不得伪造成功。
 
-## 4. 正式出片前绑定
-
-将 production 对象写在每份 edit.json 顶层。只填实际完成并核验的事实。以下为空模板，false 必须等相应检查完成后才能更改。
-
-~~~json
-{
-  "production": {
-    "editor": "codex",
-    "voice_provider": "jianying_native",
-    "mode": "native_ui",
-    "voice_name": "游戏解说男",
-    "raw_voice": "audio/original.wav",
-    "transcript": "",
-    "font_name": "兰亭圆",
-    "listened": false,
-    "font_checked": false,
-    "preflight_checked": false
-  }
-}
-~~~
-
-mode 取 native_ui（本轮操作原生朗读）、existing_native（已有经核实的剪映原声）或 native_tts_only（已验证的独立纯朗读）。非默认音色还需 user_selected_native_voice 为 true。transcript 填实听核对的全文，标点和空格可不同，数字写法按字幕统一。raw_voice 为原生源文件，voice 为实际混音所用人声；font_name 对应 draft_font。记录仅存工作目录，不上传。
-
-执行 python -B -X utf8 scripts/provenance.py edit.json bound.json。输出需为同目录未使用文件名，把 batch.items[].edit 指向 bound.json；单片内部测试也传 bound.json。它验证声明、字幕、音轨和文件哈希，不能从声纹认证来源或自动授予权限。音色、字稿、音频或字体变更后重新核对再绑定。禁止伪造确认、手填哈希、绕过脚本或用临时程序逃避检查。老清单必须补核，旧成片或缓存不能直接作为新任务交付。
-
-最终报告写清 Codex 主剪、剪映参与范围、实际音色和资源来源、是否打开客户端、未完成项和验证边界。不要把准备稿称作作品。
+- id、text_sha256 对应 jobs，status 为 completed，voice_model 和 music_model 为实际 Seed Audio 1.5，voice_control 为 prompt，applied_direction 为送入全能配音的 speech.direction，music_prompt 为 music.prompt。voice_ref、music_ref 分别记录可追溯的项目、节点或原单引用。不得使用临时签名网址或将文件摘要当作订单号。
+- raw_voice、raw_music 为原件路径，voice_sha256、music_sha256 由下载文件计算。transcript 是实际内容，检查完成后 preflight_checked 为 true，实听确认 audio_review 为 listened。普通导入回执可自行规范化声音后绑定，无需伪造工作台助手的点击记录。mixprep 仅接受助手记录。音轨匹配、试听和授权不能由哈希代替。

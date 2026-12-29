@@ -1,4 +1,4 @@
 interface:
-  display_name: "IAA 信息流游戏剪辑"
-  short_description: "由 Codex 主剪，先检查环境和剪映原生配音，禁用剪映 AI 代剪"
-  default_prompt: "请用 $iaa-jianying-ads 根据这批游戏素材制作约 30 秒的买量视频，先确认代号、检查本机和剪映原生朗读，再由 Codex 独立剪辑横竖双版。先脱离分镜写有梗的口播，配音前审稿，按段落自由混剪。不要调用剪映 Agent。"
+  display_name: "IAA 游戏剪辑 · 工作台版"
+  short_description: "首次检查工作台连接，Seed Audio 双轨生成，Codex 负责口播策划与横竖混剪"
+  default_prompt: "请用 $iaa-jianying-ads 先检查素材工作台连接，再按这批游戏素材做横竖版广告，用 Seed Audio 1.5 生成配音和原创纯音乐。"

@@ -28,7 +28,7 @@ def valid(p):
 def seal(p):save(p/'verified.json',manifests(p))
 def build(plan_file,workspace,draft):
     base=plan_file.parent
-    plan=read(plan_file)
+    plan=st.typography.defaults(read(plan_file))
     from provenance import verify
     verify(plan,base)
     w,h={'vertical':(720,1280),'horizontal':(1280,720)}[plan['orientation']]
@@ -45,7 +45,7 @@ def build(plan_file,workspace,draft):
                    for j,shot in enumerate(plan['shots']) if safety.sound(shot)]
     # Audio timing and duration depend on the preceding cuts even if their sound is muted.
     if audio['kept']:audio['lengths']=[s['frames'] for s in plan['shots']]
-    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py','provenance.py','safety.py']]
+    code=[sha(Path(__file__).with_name(f)) for f in ['studio.py','effects.py','batch.py','check.py','provenance.py','safety.py','typography.py']]
     key=signature([code,plan,files,fonts,audio,draft])
     versions=workspace/'versions';versions.mkdir(exist_ok=True)
     for hit in versions.glob(key[:16]+'-*'):
@@ -158,9 +158,10 @@ def main():
     if not job['items']:raise ValueError('empty batch')
     report=Path(tempfile.mkdtemp(prefix='run-',dir=ws))
     print(report,flush=True)
-    from paired import code,product,date_stamp,layout,plate
+    from paired import code,product,date_stamp,layout,plate,first_serial
     job['operator']=code(job.get('operator'))
     job['product']=product(job.get('product'))
+    job['first_serial']=first_serial(job)
     job['production_date']=date_stamp()
     if not args.plan_only:
         from doctor import require_local
@@ -171,10 +172,14 @@ def main():
         poster=row.get('poster') or job.get('poster')
         if not poster:raise ValueError('请先生成无字海报并填写 poster')
         row['poster']=str(st.path(m.parent,poster))
-        f=st.path(m.parent,row['edit']);plan=read(f)
+        f=st.path(m.parent,row['edit']);plan=st.typography.defaults(read(f))
         if not args.plan_only:
+            if (plan.get('production') or {}).get('creative_id')!=str(row['id']):raise ValueError('回件与创意编号不一致')
             from provenance import verify
             verify(plan,f.parent)
+            original=st.path(f.parent,plan['production']['raw_music'])
+            if row['music'].get('original') and filekey(st.path(m.parent,row['music']['original']))!=filekey(original):raise ValueError('原曲与工作台回件不符')
+            row['music']['original']=str(original)
         row['source_review']=safety.validate(plan,f.parent,filekey,seen_audio)
         row['edit']=str(f.resolve())
         marker=(row['poster'],plan['orientation'])

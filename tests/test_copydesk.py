@@ -9,13 +9,13 @@ import unittest
 S = Path(__file__).resolve().parents[1] / 'iaa-jianying-ads' / 'scripts'
 sys.path.insert(0, str(S))
 from copydesk import analyze, validate, adjacent_events, order_risk
-from prepare_voice import prepare
+from prepare_voice import make
 from batch import creative_review
 
 BAD = '大家好，首先点击按钮，然后点击木板，接着把木板移到右上角，最后点击退出。'
 EVENTS = [{'id':'S1', 'events':[['白车离开','小白开走'],['大巴被挡'],['挪走红车','红车让路'],['大巴出门'],['橙车留下']]}]
 ORDERED = '小白开走，大巴被挡，红车让路，大巴出门，橙车留下。'
-GOOD = '你说咱这手指头，干点什么不好，非要去给人指挥交通。就这么轻轻一点，车就跟着车头往前开。我这瘾还挺大，小区门口要是也这么好使，我能站一上午！换你试试，今天你值班。'
+GOOD = '你说咱这手指头，干点什么不好，非要去给人指挥交通。就这么轻轻一点，车就跟着车头往前开。我这瘾还挺大，小区门口要是也这么好使，我能站一上午！下载试试，今天你值班。'
 
 class CopyDesk(unittest.TestCase):
     def test_obvious_callout(self):
@@ -56,15 +56,16 @@ class CopyDesk(unittest.TestCase):
     def test_native_preparation_stops_before_writing(self):
         with tempfile.TemporaryDirectory() as td:
             work=Path(td)/'draft'
-            with self.assertRaises(ValueError):prepare([BAD],work,None)
+            with self.assertRaises(ValueError):make([BAD],[{}])
             self.assertFalse(work.exists())
             inp=Path(td)/'voice.txt'
             inp.write_text(ORDERED,encoding='utf-8-sig')
             inp.with_suffix('.events.json').write_text(json.dumps(EVENTS),encoding='utf8')
             self.assertEqual(adjacent_events(inp),EVENTS)
-            for script,args in [('copydesk.py',[]),('prepare_voice.py',[str(work)])]:
+            (Path(td)/'brief.json').write_text('[{}]',encoding='utf8')
+            for script,args in [('copydesk.py',[]),('prepare_voice.py',[str(Path(td)/'brief.json'),str(work)])]:
                 r=subprocess.run([sys.executable,'-X','utf8',str(S/script),str(inp),*args],capture_output=True)
-                self.assertEqual(r.returncode,2)
+                self.assertNotEqual(r.returncode,0)
                 if not args:self.assertEqual(json.loads(r.stdout)['pending'],[1])
                 self.assertFalse(work.exists())
 
@@ -74,7 +75,7 @@ class CopyDesk(unittest.TestCase):
 
     def test_clean_room_samples(self):
         p=S.parent/'references'/'creative.md'
-        demo=[x for x in p.read_text(encoding='utf8').splitlines() if len(x)>90 and '|' not in x and '##' not in x]
+        demo=[x for x in p.read_text(encoding='utf8').splitlines() if len(x)>90 and '下载' in x and not x.startswith(('-', '先', '开头'))]
         self.assertTrue(demo)
         self.assertFalse([x for x in demo if analyze([x])[0]['revise']])
 

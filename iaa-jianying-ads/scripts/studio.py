@@ -1,9 +1,10 @@
-"""Build one immutable local review version from an edit decision list. Never launch Jianying."""
+"""Build one immutable local review version from an edit decision list. Local media only."""
 from pathlib import Path
 import sys,json,subprocess as sp,argparse,uuid,time,math,shutil
 from PIL import Image,ImageFont
 from effects import apply
 import safety
+import typography
 from check import inspect
 WARN='相关场景需达到一定关卡/条件，触发相关支线/奖励玩法'
 def run(*args,cwd=None):
@@ -59,14 +60,16 @@ def role(c):
     return c.get('role','hit' if c.get('hot') else 'body')
 
 def caption_file(plan,base,folder,w,h,n):
+    typography.defaults(plan)
     font=path(base,plan['font'])
-    face=ImageFont.truetype(str(font),48).getname()[0]
+    face=typography.require(font, (WARN if h>w else '')+''.join(c['text'] for c in plan['captions']))
     fonts=folder/'fonts';fonts.mkdir()
     shutil.copyfile(font,fonts/('caption'+font.suffix))
     accent=path(base,plan.get("accent_font",plan["font"]))
     accent_face=ImageFont.truetype(str(accent),48).getname()[0]
     if accent!=font:shutil.copyfile(accent,fonts/("accent"+accent.suffix))
-    size=48 if h>w else 39
+    typography.licenses(fonts)
+    size=50 if h>w else 39
     sub_y=round(h*.76)
     lines=['[Script Info]','ScriptType: v4.00+',f'PlayResX: {w}',f'PlayResY: {h}','ScaledBorderAndShadow: yes',
         '[V4+ Styles]','Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
@@ -83,6 +86,8 @@ def caption_file(plan,base,folder,w,h,n):
         last=b
         color,extra,anim=STYLES[role(c)]
         use_alt=role(c) not in ('body','guide') and accent!=font
+        need=c.get('emphasis') if role(c) in ('smash','snap','lime','comic') else None
+        if use_alt and typography.unsupported(accent,need or text):use_alt=False
         fontfile=accent if use_alt else font
         name=accent_face if use_alt else face
         s=size+extra
@@ -163,45 +168,19 @@ def mix(plan,base,folder,n):
     return tracks
 
 def draft(folder,plan,w,h,n,tracks):
-    import pyJianYingDraft as d
-    name='IAA-'+uuid.uuid4().hex[:10]
-    s=d.DraftFolder(str(folder)).create_draft(name,w,h,allow_replace=False)
-    def track(kind,key):s.append_track(d.TrackSpec(kind,key))
-    track(d.TrackType.video,'镜头');track(d.TrackType.text,'口播字幕')
-    a=0
-    for j,clip in enumerate(plan['shots']):
-        end=a+clip['frames'];length=us(end)-us(a)
-        s.add_segment(d.VideoSegment(str(folder/f'shot{j}.mp4'),d.Timerange(us(a),length),source_timerange=d.Timerange(0,length),volume=0),'镜头')
-        a=end
-    def title(text,a,b,y,size,color,key,font_name="兰亭圆"):
-        s.add_segment(d.TextSegment(text,d.Timerange(us(a),us(b)-us(a)),font=getattr(d.FontType,font_name),style=d.TextStyle(size=size,align=1,bold=True,color=color),border=d.TextBorder(),clip_settings=d.ClipSettings(transform_y=y)),key)
-    if h>w:
-        track(d.TrackType.text,'提示');title(WARN,0,n,-.973,4.6,(1,1,1),'提示')
-    for c in plan['captions']:
-        bgr,extra,_=STYLES[role(c)]
-        rgb=tuple(x/255 for x in bytes.fromhex(bgr)[::-1])
-        face=plan.get('draft_font','兰亭圆')
-        if role(c) not in ('body','guide'):face=plan.get('draft_accent_font',face)
-        title(c['text'],c['start'],c['end'],1-2*c.get('y',.76),(11+extra*.4)*c.get('_fit_scale',1),rgb,'口播字幕',face)
-    ends={}
-    for key,f,a,dur,db in sorted(tracks,key=lambda item:item[2]):
-        if key=='cue':
-            k=1
-            while ends.get('音效'+str(k),0)>a:k+=1
-            key='音效'+str(k)
-        if key not in ends:track(d.TrackType.audio,key)
-        ends[key]=a+dur;length=us(a+dur)-us(a)
-        s.add_segment(d.AudioSegment(str(f),d.Timerange(us(a),length),source_timerange=d.Timerange(0,length),volume=10**(db/20)),key)
-    s.save()
-    content=folder/name/'draft_content.json'
-    data=json.loads(content.read_text(encoding='utf8'));data['id']=str(uuid.uuid4()).upper()
-    content.write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
-    meta=content.with_name('draft_meta_info.json')
-    m=json.loads(meta.read_text(encoding='utf8'))
-    now=int(time.time()*1e6)
-    m.update(draft_id=data['id'],draft_name=name,draft_root_path=folder.as_posix(),draft_fold_path=content.parent.as_posix(),tm_duration=us(n),tm_draft_create=now,tm_draft_modified=now)
-    meta.write_text(json.dumps(m,ensure_ascii=False),encoding='utf8')
-    print(content.parent)
+    # Neutral multitrack manifest. References stay valid if the project folder moves.
+    seq=[];pos=0
+    for i,s in enumerate(plan['shots']):
+        seq.append(dict(file=f'shot{i}.mp4',start=pos,frames=s['frames']))
+        pos+=s['frames']
+    snd=[]
+    for name,f,a,dur,db in tracks:
+        if f.parent!=folder and not (folder/f.name).exists():shutil.copyfile(f,folder/f.name)
+        snd.append(dict(track=name,file=f.name,start=a,frames=dur,db=db))
+    data=dict(format='codex-iaa/1',fps=30,width=w,height=h,frames=n,video=seq,audio=snd,
+              subtitles='subs.ass',fonts='fonts',mixed='mix.wav',captions=plan['captions'],
+              warning=WARN if h>w else '',effects_baked=True)
+    (folder/'timeline.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf8')
 
 def pacing(plan):
     shots=plan['shots']
