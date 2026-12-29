@@ -50,8 +50,70 @@ async function enter(p){
 function canvasStatus(s){
   if(/扫码登录|请登录|登录过期|登录后继续/.test(s))return 'LOGIN_REQUIRED'
   if(/项目暂时无法打开|项目不存在|权限不足|无权访问|没有权限/.test(s))return 'ACCESS_REQUIRED'
-  if(!s.includes('添加节点')||/加载中|正在打开画布|正在加载画布/.test(s))return 'CANVAS_UNVERIFIED'
+  if(!s.includes('添加节点')||/正在打开画布|正在加载画布/.test(s))return 'CANVAS_UNVERIFIED'
   return /已保存|正在保存|保存中|音频台词和声音指令|拖动播放进度/.test(s)?'CANVAS_READY':'CANVAS_UNVERIFIED'
+}
+// Read only the target audio node. A sibling can be generating or finished.
+function audioNodes(){
+  return [...document.querySelectorAll('.canvas-node.canvas-node-audio[data-node-id]')].map(n=>{
+    const labels=[...n.querySelectorAll('button[aria-label]')].map(e=>e.getAttribute('aria-label'))
+    const status=[...n.querySelectorAll('[role="status"],[role="alert"],[aria-live]')].map(e=>e.innerText).join(' ')
+    const visible=(n.innerText||'').split('\n').map(x=>x.trim()).filter(x=>x.length<32).join('\n')
+    const text=status+'\n'+visible
+    const player=!!n.querySelector('[data-canvas-audio-player]')
+    const failed=/生成失败|配音失败|提交失败|生成异常|已取消/.test(text)
+    const limited=/并发.*上限|同时生成.*上限|请求过于频繁|额度不足|余额不足|队列已满|限流/.test(text)
+    const busy=/生成中|排队中|等待中|等待生成|已提交|已受理|正在提交|正在生成|处理中/.test(text)
+    return {id:n.dataset.nodeId,selected:n.classList.contains('is-selected'),player,failed,limited,busy,
+      download:labels.includes('下载音频'),srt:[...n.querySelectorAll('a')].some(a=>a.innerText.trim()==='SRT 字幕')}
+  })
+}
+async function nodeState(p,id){
+  const nodes=await p.evaluate(audioNodes)
+  return nodes.find(n=>n.id===id)
+}
+function available(n){
+  return n&&n.selected&&!n.busy&&!n.player&&!n.download&&!n.failed&&!n.limited
+}
+function globalCheck(s){
+  const state=canvasStatus(s)
+  check(state==='CANVAS_READY',state+'：先核对本人原画布，勿重新生成')
+  check(!/余额不足|额度不足|并发.*上限|队列已满|请求过于频繁|确认扣费|确认支付|请稍后再试/.test(s),'工作台限制或等待本人确认，请查原单')
+}
+async function batchRun(p,cfg){
+  const dispatch=cfg.action==='dispatch'
+  check(!dispatch||cfg.authorized===true,'缺少本轮批量授权')
+  const outcomes=[]
+  for(const item of cfg.items){
+    check(item.project===cfg.project,'批次项目不一致')
+    const {id,track}=item
+    let status
+    if(dispatch){
+      const before=new Set((await p.evaluate(audioNodes)).map(n=>n.id))
+      await act(p,{...item,action:'add',batch:true})
+      const nodes=await p.evaluate(audioNodes)
+      const fresh=nodes.filter(n=>n.selected&&!before.has(n.id))
+      check(fresh.length===1&&available(fresh[0]),'新音频节点尚未就绪，请检查，不重复新建')
+      const node=fresh[0].id
+      await act(p,{...item,action:'fill',expectedNode:node})
+      status=await act(p,{...item,action:'submit',node,authorized:true})
+      outcomes.push({id,track,node,status})
+      if(status!=='SUBMITTED')break
+    }else{
+      const n=await nodeState(p,item.node)
+      if(!n||!n.player||n.busy||n.failed||n.limited){
+        status=n?.failed?'FAILED':n?.busy?'PENDING':'CHECK_ORIGINAL'
+      }else{
+        try{status=await act(p,{...item,action:'download'})}
+        catch(err){
+          if(!/原节点未在视口内/.test(String(err)))throw err
+          status='LOCATE_ORIGINAL'
+        }
+      }
+      outcomes.push({id,track,node:item.node,status})
+    }
+  }
+  info(dispatch?'DISPATCH_RESULT':'COLLECT_RESULT',{outcomes,remaining:cfg.items.slice(outcomes.length).map(x=>x.id)})
 }
 async function inspect(p){
   if(new URL(await p.url()).origin!==new URL(home).origin)return info('LOGIN_REQUIRED')
@@ -60,14 +122,14 @@ async function inspect(p){
   if(new URL(await p.url()).origin!==new URL(home).origin||/扫码登录|请登录|登录过期/.test(s))return info('LOGIN_REQUIRED')
   const id=projectOf(await p.url())
   if(cfg.project)check(id===cfg.project,'画布不匹配')
-  const nodes=await p.evaluate(()=>[...document.querySelectorAll('.canvas-node.canvas-node-audio[data-node-id]')].map(n=>({id:n.dataset.nodeId,selected:n.classList.contains('is-selected'),player:!!n.querySelector('[data-canvas-audio-player]'),srt:n.querySelector('a')?.innerText==='SRT 字幕'})))
+  const nodes=await p.evaluate(audioNodes)
   const hasModel=s.includes('Seed Audio 1.5')&&s.includes('全能配音')
   info(id?canvasStatus(s):'CANVAS_UNVERIFIED',
     {project:id,page:p.label,nodes,seedControls:hasModel,generateButton:s.includes('生成音频'),download:s.includes('下载音频'),
     saved:s.includes('已保存'),running:s.includes('"生成中"'),failed:/生成失败|余额不足|配音失败/.test(s),
     duration:(s.match(/"\d\d:\d\d"/g)||[]).slice(-6),audioNodes:s.split('\n').filter(l=>l.trim()==='"音频"').length})
 }
-async function selected(p,checkText){
+async function selected(p,checkText,cfg){
   await trusted(p)
   check(projectOf(await p.url())===cfg.project,'不是指定画布，停止')
   const s=await snap(p)
@@ -91,7 +153,7 @@ async function panel(p,label){
     targets[0].click()
   },label)
 }
-async function parameters(p,set){
+async function parameters(p,set,cfg){
   const s=await snap(p)
   if(!s.includes('dialog "声音参数"'))await panel(p,'声音参数')
   const block=async()=> (await snap(p)).split('dialog "声音参数"').pop().split('aria-label="生成音频"')[0]
@@ -147,8 +209,16 @@ async function main(){
     return inspect(created)
   }
   check(projectOf(await p.url())===cfg.project,'指定画布与当前画布不一致')
-  const stateName=canvasStatus(await snap(p))
-  check(stateName==='CANVAS_READY',stateName+'：先核对本人原画布，勿重新生成')
+  if(action==='dispatch'||action==='collect')return batchRun(p,cfg)
+  return act(p,cfg)
+}
+async function act(p,cfg){
+  const action=cfg.action
+  await trusted(p)
+  check(projectOf(await p.url())===cfg.project,'画布已切换')
+  const view=await snap(p)
+  if(['add','fill','submit'].includes(action))globalCheck(view)
+  else check(canvasStatus(view)==='CANVAS_READY',canvasStatus(view)+'：请核查原画布')
   if(action==='subtitles'){
     const link=await p.evaluate(id=>{
       const node=[...document.querySelectorAll('.canvas-node[data-node-id]')].find(n=>n.dataset.nodeId===id)
@@ -168,18 +238,23 @@ async function main(){
   }
   if(action==='add'){
     const s=await snap(p)
-    check(!s.includes('"生成中"')&&!s.includes('登录过期'),'等待原单或恢复登录')
+    globalCheck(s)
     await p.click(ref(s,/button.*aria-label="添加节点"/))
     await p.click(ref(await snap(p),/role:menuitem\[name="音频"\]/))
+    if(cfg.batch){
+      try{await p.waitForSelector('.canvas-node.is-selected [aria-label="音频台词和声音指令"]',{timeout:4000})}catch{}
+      return
+    }
     return inspect(p)
   }
   if(action==='fill'){
-    const {s,data}=await selected(p,false)
+    const {s,data}=await selected(p,false,cfg)
     check(!data.text.trim()||data.text.trim()===cfg.spec.prompt,'节点已有其他内容，禁止覆盖')
-    check(!s.includes('"生成中"')&&!s.includes('下载音频'),'仅在新建的空音频节点填稿')
+    check(!cfg.expectedNode||data.node===cfg.expectedNode,'选中节点变化')
+    check(available(await nodeState(p,data.node)),'仅在新建的空音频节点填稿')
     if(!data.text.trim())await p.fill(ref(s,/role:textbox\[name="音频台词和声音指令"\]/),cfg.spec.prompt)
-    await parameters(p,true)
-    const confirmed=await selected(p,true)
+    await parameters(p,true,cfg)
+    const confirmed=await selected(p,true,cfg)
     check(confirmed.data.node===data.node,'编辑期间切换了节点')
     const binding={id:cfg.id,track:cfg.track,project:cfg.project,node:data.node,spec:cfg.spec}
     if(cfg.node)check(cfg.node===data.node,'已在不同节点备稿')
@@ -188,16 +263,26 @@ async function main(){
   }
   if(action==='submit'){
     check(cfg.authorized===true&&cfg.node,'请先核对填稿和本轮授权')
-    await selected(p,true)
-    await parameters(p,false)
-    const {s,data}=await selected(p,true)
-    check(!s.includes('下载音频')&&!s.includes('"生成中"')&&!/生成失败|等待中|正在提交/.test(s),'当前节点非可提交状态，核对原单')
+    await selected(p,true,cfg)
+    await parameters(p,false,cfg)
+    const {s,data}=await selected(p,true,cfg)
+    globalCheck(s)
+    check(available(await nodeState(p,data.node)),'当前节点非可提交状态，核对原单')
     const generate=ref(s,/button.*aria-label="生成音频"/)
     check(!s.split('\n').find(l=>l.includes(generate+' '))?.includes('disabled'),'生成按钮不可用')
     await once(cfg.request,{project:cfg.project,id:cfg.id,track:cfg.track,spec:cfg.spec,node:data.node,stage:'intent_before_click'})
     await p.click(generate)
-    const result=await snap(p)
-    return info(result.includes('"生成中"')?'SUBMITTED':'CHECK_ORIGINAL',{paidOutcome:'unverified',retry:false})
+    // Only wait briefly for acceptance of THIS click. Never poll for completion here.
+    let n
+    for(let attempt=0;attempt<6;attempt++){
+      n=await nodeState(p,data.node)
+      if(n&&(n.busy||n.player||n.failed||n.limited))break
+      if(attempt<5)await new Promise(resolve=>setTimeout(resolve,140))
+    }
+    const status=n?.limited?'LIMIT_REACHED':n?.failed?'FAILED':n&&(n.busy||n.player)?'SUBMITTED':'CHECK_ORIGINAL'
+    if(cfg.ack)await once(cfg.ack,{project:cfg.project,id:cfg.id,track:cfg.track,node:data.node,status})
+    info(status,{id:cfg.id,track:cfg.track,node:data.node,paidOutcome:'unverified',retry:false})
+    return status
   }
   if(action==='download'||action==='recover'){
     const state=await p.evaluate(id=>{
@@ -212,8 +297,8 @@ async function main(){
       check(state.safe,'原节点未在视口内，先定位原节点')
       await p.mouse.click(state.x,state.y,{label:'选择原音频节点'})
     }
-    const {s}=await selected(p,true)
-    if(!s.includes('下载音频'))return info('NOT_READY',{retryGeneration:false})
+    const {s}=await selected(p,true,cfg)
+    if(!(await nodeState(p,cfg.node))?.download){info('NOT_READY',{retryGeneration:false});return 'NOT_READY'}
     ref(s,/button.*aria-label="下载音频"/)
     if(action==='recover')await once(cfg.request,{project:cfg.project,id:cfg.id,track:cfg.track,spec:cfg.spec,node:cfg.node,stage:'recovered_existing_node'})
     const dl=p.waitForEvent('download',{timeout:30000})
@@ -230,6 +315,7 @@ async function main(){
     await fs.unlink(partial)
     const subtitle=cfg.track==='speech'&&s.includes('SRT 字幕')
     info('SAVED',{id:cfg.id,track:cfg.track,subtitle})
+    return 'SAVED'
   }
 }
 await main()

@@ -1,10 +1,10 @@
-# IAA 游戏剪辑 · V1.8.1 素材工作台版
+# IAA 游戏剪辑 · V1.8.2 素材工作台版
 
-**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.1.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
+**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.2.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
 
 由 Codex 看素材、写游戏口播、选镜头和完成横竖版剪辑。使用动能素材工作台的 Seed Audio 1.5 生成游戏解说和原创器乐配乐。沿用历史安装名 iaa-jianying-ads，**不需要剪映、剪映 MCP 或剪映字体缓存**。
 
-V1.8.1 增加整批回件状态检查、原节点 SRT 下载和口播停顿对时。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
+V1.8.2 支持先提交整批配音，再统一收件。上一条仍在排队或生成时可提交下一条。配乐按独立授权分批处理。平台实际并发数由工作台决定。见 [批量音频操作](iaa-jianying-ads/references/seed.md)。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
 
 ## 第一次使用
 
@@ -30,6 +30,8 @@ V1.8.1 增加整批回件状态检查、原节点 SRT 下载和口播停顿对�
 python -m pip install -r iaa-jianying-ads/requirements.txt
 python iaa-jianying-ads/scripts/doctor.py work
 python -m unittest discover -s tests
+node tests/check_canvas.mjs
+node tests/check_dispatch.mjs
 ```
 
 [剪辑规则](iaa-jianying-ads/SKILL.md) · [原片清洁](iaa-jianying-ads/references/safety.md) · [字体和许可](iaa-jianying-ads/references/fonts.md) · [分轨重导](iaa-jianying-ads/references/run.md)

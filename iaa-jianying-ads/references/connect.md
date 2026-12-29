@@ -8,7 +8,7 @@
 
 ## Codex 执行
 
-1. 定位实际加载的 iaa-jianying-ads/SKILL.md，确认 V1.8.1。若出现旧版，先定位同名副本和加载优先级，不同时使用两版。每批使用独立、只属于该用户的 WORK 目录，不能用 Skill 目录、共享盘或同事的工作目录。下文示例从 Skill 根目录执行，WORK 换成带引号的绝对路径。恢复原单时必须使用原 WORK。
+1. 定位实际加载的 iaa-jianying-ads/SKILL.md，确认 V1.8.2。若出现旧版，先定位同名副本和加载优先级，不同时使用两版。每批使用独立、只属于该用户的 WORK 目录，不能用 Skill 目录、共享盘或同事的工作目录。下文示例从 Skill 根目录执行，WORK 换成带引号的绝对路径。恢复原单时必须使用原 WORK。
 2. 找可用 Python 3.11+，包括 Codex 自带解释器。运行 python -B -X utf8 scripts/doctor.py WORK。检查 Pillow、NumPy、ffmpeg、ffprobe、libass、libx264、AAC、两款随包字体、可写目录和可用空间。渲染依赖缺失不妨碍单独测试连接。优先在 WORK/.venv 创建隔离环境并用同一个解释器执行 -m pip install -r requirements.txt，不替换全局依赖。FFmpeg 和 ffprobe 缺失时按用户设备和权限补齐或指向现有工具。doctor 只探测本地环境，ready_for_production=false 不能当登录失败。
 3. 线上工作台入口为 https://dn-img.vigame.cn/ 。优先使用当前会话已连接、确实支持同一工作台双音频节点和原件下载的官方工具。此前核对的动能画布 dn.cjs 0.3.0 只支持图、视频生成，CLI 配对不是前置步骤，不要为配音绑定它。若版本变化可先看 --help。随包 workbench.py 是本地网页操作助手，使用 ego-browser 的可见网页和本人登录态，不是官方生成 API。
 4. 有 ego-browser 时先读本机对应 Skill 和 ego-browser skill 的当前操作说明。确认宿主准许这类网页操作。检查随包 canvas.mjs 后再通过 workbench.py 调用。只从可信安装目录运行。采用 Windows 本轮验证的 Node 脚本入口，无需另开桌面或模拟系统键鼠。助手将每轮脚本写入 WORK/.rounds，可能含文案，只供本机，禁止上传或复用提交脚本。

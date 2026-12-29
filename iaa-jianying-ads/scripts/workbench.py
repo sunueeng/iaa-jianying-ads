@@ -5,7 +5,7 @@ from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
 MODEL='Seed Audio 1.5'
-BROWSER=('subtitles','connect','handoff','resume','open','new','inspect','add','fill','submit','download','recover','finish')
+BROWSER=('dispatch','collect','subtitles','connect','handoff','resume','open','new','inspect','add','fill','submit','download','recover','finish')
 TRACK=('add','fill','submit','download','recover')
 def read(p):return json.loads(p.read_text('utf-8-sig'))
 def write(p,obj):
@@ -72,7 +72,13 @@ def status(root,job):
         stage='prepared'
         filled=root/(job['id']+'-'+tr+'.filled.json')
         if filled.exists():stage='filled_not_submitted'
-        if req.exists():stage='check_original_no_resubmit'
+        if req.exists():
+            stage='check_original_no_resubmit'
+            ack=root/(job['id']+'-'+tr+'.ack.json')
+            if ack.exists():
+                a=read(ack);q=read(req)
+                if all(a.get(k)==q.get(k) for k in ('project','id','track','node')) and a.get('status')=='SUBMITTED':
+                    stage='submitted_check_original'
         if media.exists():stage='verify_download'
         if dl.exists():
             recorded(root,job,tr);stage='downloaded'
@@ -86,12 +92,59 @@ def finalize_download(root,job,tr):
     meta=dict(project=project_id(q['project']),request_sha256=digest(req),**check_download(media))
     write(dl,meta)
     return meta
+def batch_items(root,project,ids,track,action):
+    """Separate plans for one audio type. A request intent is never a retry ticket."""
+    if track not in ('speech','music') or not ids or len(ids)!=len(set(ids)) or len(ids)>10:
+        raise ValueError('请指定一种轨道和 1 到 10 个不重复的稿号')
+    project=project_id(project)
+    created=root/'created-project.json.id'
+    if created.exists() and read(created)['project']!=project:raise ValueError('工作目录已绑定其他画布')
+    seen=set()
+    for file in root.glob('*.request.json'):
+        record=read(file)
+        if record['project']!=project:raise ValueError('已有记录属于其他画布')
+        seen.add(record['spec']['prompt'])
+    pending=[];skip={}
+    for num in ids:
+        job=load_job(root,num)
+        req,media,dl=paths(root,num,track)
+        prefix=num+'-'+track
+        prepared=root/(prefix+'.filled.json')
+        spec=spec_for(job,track)
+        item=dict(project=project,id=num,track=track,spec=spec,request=str(req),
+                  prepared=str(prepared),media=str(media),ack=str(root/(prefix+'.ack.json')))
+        if dl.exists():
+            recorded(root,job,track)
+            skip[num]='downloaded'
+        elif media.exists() or (root/(num+'.receipt.json')).exists():
+            skip[num]='verify_existing'
+        elif req.exists():
+            old=read(req)
+            if any(old[k]!=item[k] for k in ('project','track','id','spec')):raise ValueError(num+' 原单与稿件不匹配')
+            if action=='collect':
+                pending.append(dict(item,node=old['node']))
+            else:skip[num]='check_original_no_resubmit'
+        elif action=='collect':skip[num]='not_submitted'
+        elif prepared.exists() or Path(item['ack']).exists() or (root/(prefix+'.selected')).exists():
+            skip[num]='check_existing_node'
+        elif spec['prompt'] in seen:skip[num]='duplicate_prompt'
+        else:
+            pending.append(item)
+            seen.add(spec['prompt'])
+    return pending,skip
+
 def run(args):
     root=args.work.resolve()
     root.mkdir(exist_ok=True,parents=True)
     action=args.action
     cfg=dict(action=action,project=None,page=args.page)
     if not re.fullmatch(r'p[1-9]\d*',args.page):raise ValueError('使用实际返回的页面标签')
+    if action in ('dispatch','collect'):
+        if args.id or args.node:raise ValueError('批量请用 --ids 明列本次稿号')
+        items,skip=batch_items(root,args.project,args.ids,args.track,action)
+        print(json.dumps(dict(action=action,track=args.track,planned=[x['id'] for x in items],skip=skip),ensure_ascii=False),flush=True)
+        if not items or (action=='dispatch' and not args.authorized):return
+        cfg.update(project=project_id(args.project),items=items,authorized=action=='dispatch' and args.authorized)
     if action=='status' and not args.id:
         for row in read(root/'jobs.json'):
             job=load_job(root,row['id'])
@@ -174,7 +227,13 @@ def run(args):
     script=logs/(uuid.uuid4().hex+'.mjs')
     script.write_text('const cfg='+json.dumps(cfg,ensure_ascii=False)+';\n'+(HERE/'canvas.mjs').read_text('utf-8-sig'),encoding='utf8')
     uri=script.as_uri().replace("'",'%27')
-    result=subprocess.run([exe,'nodejs','-e',"await import('"+uri+"')"],timeout=120)
+    timeout=120 if action not in ('dispatch','collect') else 60+40*len(cfg['items'])
+    result=subprocess.run([exe,'nodejs','-e',"await import('"+uri+"')"],timeout=timeout)
+    if action=='collect':
+        for item in cfg['items']:
+            if Path(item['media']).exists():
+                finalized=finalize_download(root,load_job(root,item['id']),item['track'])
+                print('verified',item['id'],item['track'],finalized['seconds'])
     if result.returncode:raise ValueError('工作台操作未完成，检查现有页面与记录；提交结果不明时不可重试生成')
     if action in ('download','recover') and media.exists():print(finalize_download(root,job,args.track))
     if action=='subtitles':
@@ -188,6 +247,7 @@ if __name__=='__main__':
     a.add_argument('action',choices=BROWSER+('status','verify','receipt'))
     a.add_argument('work',type=Path);a.add_argument('--page',default='p1')
     for key in ('name','project','id','node'):a.add_argument('--'+key)
+    a.add_argument('--ids',nargs='+')
     a.add_argument('--track',choices=('speech','music'))
     a.add_argument('--authorized',action='store_true');a.add_argument('--listened',action='store_true')
     a.add_argument('--transcript',type=Path)
