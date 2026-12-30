@@ -39,6 +39,8 @@ class Dispatch(unittest.TestCase):
             call.assert_called_once()
         first=next((self.root/'.rounds').glob('*.mjs')).read_text('utf8').splitlines()[0]
         cfg=json.loads(first.split('=',1)[1].rstrip(';'))
+        self.assertEqual(Path(cfg['pacingDir']),Path.home()/'.cache'/'iaa-jianying-ads'/'audio-pacing')
+        self.assertGreaterEqual(call.call_args.kwargs['timeout'],460+10*10)
         self.assertEqual([v['id'] for v in cfg['items']],self.ids)
         self.assertTrue(all(v['track']=='speech' for v in cfg['items']))
     def test_resume_does_not_duplicate(self):

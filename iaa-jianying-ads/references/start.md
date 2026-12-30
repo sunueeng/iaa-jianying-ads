@@ -3,7 +3,7 @@
 由 Codex 主剪并执行以下检查。组员负责本人登录和确有必要的计费确认，不要求他们操作命令行、整理回执或手动选节点。
 
 1. 连接检测和首次使用按 [连接指引](connect.md)。只有写稿时直接读 creative.md。实际做片先确认本轮制作代号、产品和数量，检查已有创意与工作目录，素材不变时复用已审结果。
-2. 按 [双节点操作](seed.md) 先备稿、再生成或恢复原件。每条创意仅生成一次配音、一次原创配乐，横竖版共用。按用户给的范围一次备齐稿件。全批已授权就先提交整批配音，不等待第一条完成。配乐另按明确授权提交，随后按节点统一收件。用户只授权首条时不要扩大数量。
+2. 按 [双节点操作](seed.md) 先备稿、再生成或恢复原件。每条创意仅生成一次配音、一次原创配乐，横竖版共用。按用户给的范围一次备齐稿件。全批已授权就按至少 10 秒的点击间隔依次提交整批配音，确认上一条受理即可，无需等待完成。配乐另按明确授权提交，随后按节点统一收件。用户只授权首条时不要扩大数量。
 3. 先试听工作台原始人声和纯音乐。口播按实际内容校准，核对首句、玩法、包袱、结尾下载引导、是否把指令念出和有无串稿。实际听到的内容与原稿核对后记录在 WORK/ID.txt。单纯技术检测不算试听。只有两轨试听通过才能运行以下步骤。若无法试听，保留原件，说明听感待核。
 
     python scripts/workbench.py receipt WORK --id ID --transcript WORK/ID.txt --listened
@@ -23,7 +23,7 @@
     python scripts/batch.py WORK/batch.json WORK/build --draft --first
     python scripts/batch.py WORK/batch.json WORK/build --draft
 
-batch.json 中的条目 id 对应 jobs 中的字符串稿号，edit 指向 ID.bound.json。music.original 指向 ID-music.mp3 原件，source_id 取回执 music_ref。只做一条时 --first 产物完整可直接复核，不必重复执行。V1.8.3 的 --draft 只写本地 timeline.json、ASS、独立音轨和镜头，不依赖外部编辑软件。按 safety.md 复查两版，使用 review.py 收集，按需用 recompose.py 在副本重导。交付时说明实际音色、配乐、字体、检查边界及授权待核项。
+batch.json 中的条目 id 对应 jobs 中的字符串稿号，edit 指向 ID.bound.json。music.original 指向 ID-music.mp3 原件，source_id 取回执 music_ref。只做一条时 --first 产物完整可直接复核，不必重复执行。V1.8.4 的 --draft 只写本地 timeline.json、ASS、独立音轨和镜头，不依赖外部编辑软件。按 safety.md 复查两版，使用 review.py 收集，按需用 recompose.py 在副本重导。交付时说明实际音色、配乐、字体、检查边界及授权待核项。
 
 ## 已有原件与其他受支持浏览器
 

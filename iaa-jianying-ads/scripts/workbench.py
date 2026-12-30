@@ -222,12 +222,16 @@ def run(args):
 
     exe=shutil.which('ego-browser')
     if not exe:raise ValueError('BROWSER_MISSING：参照 references/connect.md 使用已授权浏览器或完成 ego lite 安装')
+    if action in ('submit','dispatch'):
+        cfg['pacingDir']=str(Path.home()/'.cache'/'iaa-jianying-ads'/'audio-pacing')
     cfg['space']=current(root)
     logs=root/'.rounds';logs.mkdir(exist_ok=True)
     script=logs/(uuid.uuid4().hex+'.mjs')
     script.write_text('const cfg='+json.dumps(cfg,ensure_ascii=False)+';\n'+(HERE/'canvas.mjs').read_text('utf-8-sig'),encoding='utf8')
     uri=script.as_uri().replace("'",'%27')
     timeout=120 if action not in ('dispatch','collect') else 60+40*len(cfg['items'])
+    if action=='dispatch':timeout+=10*len(cfg['items'])
+    elif action=='submit':timeout+=10
     result=subprocess.run([exe,'nodejs','-e',"await import('"+uri+"')"],timeout=timeout)
     if action=='collect':
         for item in cfg['items']:

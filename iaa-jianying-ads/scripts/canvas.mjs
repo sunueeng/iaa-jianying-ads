@@ -80,6 +80,56 @@ function globalCheck(s){
   check(state==='CANVAS_READY',state+'：先核对本人原画布，勿重新生成')
   check(!/余额不足|额度不足|并发.*上限|队列已满|请求过于频繁|确认扣费|确认支付|请稍后再试/.test(s),'工作台限制或等待本人确认，请查原单')
 }
+// Shared by single submits, batch submits and both audio tracks. No project data here.
+const generationGapMs=10_000
+async function generateSpaced(p,item){
+  const dir=cfg.pacingDir
+  check(dir,'缺少音频间隔记录目录，请使用当前版本的 workbench.py')
+  await fs.mkdir(dir,{recursive:true})
+  const lock=dir+'/generate.lock', stamp=dir+'/last-click-ms'
+  try{await fs.writeFile(lock,String(Date.now()),{flag:'wx'})}
+  catch(e){
+    if(e.code==='EEXIST')stop('已有生成操作或前次中断。请先核对原单及生成锁，勿重复提交。')
+    throw e
+  }
+  let attempted=false
+  try{
+    let last
+    try{
+      last=Number(await fs.readFile(stamp,'utf8'))
+      check(Number.isSafeInteger(last)&&last>0,'上次音频点击时间不可用，暂停提交')
+    }catch(e){if(e.code!=='ENOENT')throw e}
+    if(last!==undefined){
+      const remaining=Math.max(0,generationGapMs-Math.max(0,Date.now()-last))
+      if(remaining>0){
+        info('AUDIO_SPACING',{id:item.id,track:item.track,waitMs:remaining})
+        const deadline=Date.now()+remaining
+        let wait=remaining
+        while(wait>0){
+          await new Promise(resolve=>setTimeout(resolve,wait))
+          wait=deadline-Date.now()
+        }
+      }
+    }
+    // Re-observe after the delay: never click with an old ref or a changed selection.
+    await selected(p,true,item)
+    await parameters(p,false,item)
+    const {s,data}=await selected(p,true,item)
+    globalCheck(s)
+    check(available(await nodeState(p,data.node)),'当前节点非可提交状态，核对原单')
+    const generate=ref(s,/button.*aria-label="生成音频"/)
+    check(!s.split('\n').find(l=>l.includes(generate+' '))?.includes('disabled'),'生成按钮不可用')
+    await once(item.request,{project:item.project,id:item.id,track:item.track,spec:item.spec,node:data.node,stage:'intent_before_click'})
+    attempted=true
+    await p.click(generate)
+    return data.node
+  }finally{
+    // Wait from click completion, even if the click threw and its outcome is unknown.
+    // If saving the timestamp fails, leave the exclusive lock in place.
+    if(attempted)await fs.writeFile(stamp,String(Date.now()))
+    await fs.unlink(lock)
+  }
+}
 async function batchRun(p,cfg){
   const dispatch=cfg.action==='dispatch'
   check(!dispatch||cfg.authorized===true,'缺少本轮批量授权')
@@ -263,25 +313,17 @@ async function act(p,cfg){
   }
   if(action==='submit'){
     check(cfg.authorized===true&&cfg.node,'请先核对填稿和本轮授权')
-    await selected(p,true,cfg)
-    await parameters(p,false,cfg)
-    const {s,data}=await selected(p,true,cfg)
-    globalCheck(s)
-    check(available(await nodeState(p,data.node)),'当前节点非可提交状态，核对原单')
-    const generate=ref(s,/button.*aria-label="生成音频"/)
-    check(!s.split('\n').find(l=>l.includes(generate+' '))?.includes('disabled'),'生成按钮不可用')
-    await once(cfg.request,{project:cfg.project,id:cfg.id,track:cfg.track,spec:cfg.spec,node:data.node,stage:'intent_before_click'})
-    await p.click(generate)
+    const node=await generateSpaced(p,cfg)
     // Only wait briefly for acceptance of THIS click. Never poll for completion here.
     let n
     for(let attempt=0;attempt<6;attempt++){
-      n=await nodeState(p,data.node)
+      n=await nodeState(p,node)
       if(n&&(n.busy||n.player||n.failed||n.limited))break
       if(attempt<5)await new Promise(resolve=>setTimeout(resolve,140))
     }
     const status=n?.limited?'LIMIT_REACHED':n?.failed?'FAILED':n&&(n.busy||n.player)?'SUBMITTED':'CHECK_ORIGINAL'
-    if(cfg.ack)await once(cfg.ack,{project:cfg.project,id:cfg.id,track:cfg.track,node:data.node,status})
-    info(status,{id:cfg.id,track:cfg.track,node:data.node,paidOutcome:'unverified',retry:false})
+    if(cfg.ack)await once(cfg.ack,{project:cfg.project,id:cfg.id,track:cfg.track,node,status})
+    info(status,{id:cfg.id,track:cfg.track,node,paidOutcome:'unverified',retry:false})
     return status
   }
   if(action==='download'||action==='recover'){
