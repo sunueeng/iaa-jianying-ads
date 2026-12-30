@@ -59,6 +59,45 @@ STYLES.update({
 def role(c):
     return c.get('role','hit' if c.get('hot') else 'body')
 
+def fit_caption(text,word,size,extra,width,font,accent,style,vertical):
+    """Fit the actual render region; preserve emphasis and a readable type floor."""
+    limit=width*.89
+    minimum=62 if vertical else (54 if width<600 else 58)
+    special=style in ('smash','snap','lime','comic')
+    index=text.find(word) if word else -1
+    if word and index<0:raise ValueError('keyword absent: '+word)
+    def advance(face,line):
+        # libass scales to the ascent + descent, PIL to em. Include animation peaks below.
+        return face.getlength(line)*face.size/sum(face.getmetrics())
+    def metrics(sz):
+        normal=ImageFont.truetype(str(font),sz)
+        alt_sz=sz+extra
+        alt=ImageFont.truetype(str(accent),alt_sz)
+        def length(row):
+            if special and word:
+                if word not in row:return advance(normal,row)
+                before,_,after=row.partition(word)
+                return advance(normal,before+after)+advance(alt,word)*1.09+(4*len(word) if style=='snap' else 0)
+            return advance(alt,row)*(1.09 if special else 1)+(4*len(row) if style=='snap' else 0)
+        return length
+    for sz in range(size,minimum-1,-1):
+        measure=metrics(sz)
+        if measure(text)<=limit:return sz,sz+extra,None
+    # Use a balanced two-line fallback for a narrow game column, never split a keyword.
+    for sz in range(size,minimum-1,-1):
+        measure=metrics(sz);options=[]
+        for cut in range(2,len(text)-1):
+            if word and index<cut<index+len(word):continue
+            left,right=text[:cut],text[cut:]
+            if right[0] in '？！。，；：、…！,.!?）】”' or left[-1] in '（【“':continue
+            if left[-1].isascii() and left[-1].isalnum() and right[0].isascii() and right[0].isalnum():continue
+            a,b=measure(left),measure(right)
+            if max(a,b)>limit:continue
+            bonus=limit*.24 if left[-1] in '，。！？、… ,.!?' else 0
+            options.append((abs(a-b)-bonus,cut))
+        if options:return sz,sz+extra,min(options)[1]
+    raise ValueError('字幕过长，按语意与实际停顿拆句：'+text)
+
 def caption_file(plan,base,folder,w,h,n):
     typography.defaults(plan)
     font=path(base,plan['font'])
@@ -69,16 +108,16 @@ def caption_file(plan,base,folder,w,h,n):
     accent_face=ImageFont.truetype(str(accent),48).getname()[0]
     if accent!=font:shutil.copyfile(accent,fonts/("accent"+accent.suffix))
     typography.licenses(fonts)
-    size=50 if h>w else 39
+    size=72 if h>w else 68
     sub_y=round(h*.76)
     lines=['[Script Info]','ScriptType: v4.00+',f'PlayResX: {w}',f'PlayResY: {h}','ScaledBorderAndShadow: yes',
         '[V4+ Styles]','Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
-        f'Style: Body,{face},{size},&H00FFFFFF,&H00FFFFFF,&H0020110D,&H66000000,0,0,0,0,100,100,0,0,1,4,1,5,0,0,0,1',
+        f'Style: Body,{face},{size},&H00FFFFFF,&H00FFFFFF,&H0020110D,&H66000000,0,0,0,0,100,100,0,0,1,5,2,5,0,0,0,1',
         '[Events]','Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text']
     def add(a,b,y,style,text):
-        if any(ch in text for ch in '{}\\\r\n'):raise ValueError('plain single-line captions required')
+        if any(ch in text.replace(r'\N','') for ch in '{}\\\r\n'):raise ValueError('invalid caption')
         lines.append(f'Dialogue: 0,{stamp(a)},{stamp(b)},Body,,0,0,0,,{{\\pos({w//2},{y})\\q2{style}}}{text}')
-    if h>w:add(0,n,h-18,r'\fs20\bord2\shad0',WARN)
+    if h>w:add(0,n,h-21,r'\fs25\bord2\shad0',WARN)
     last=0
     for c in plan['captions']:
         a,b,text=c['start'],c['end'],c['text']
@@ -90,32 +129,27 @@ def caption_file(plan,base,folder,w,h,n):
         if use_alt and typography.unsupported(accent,need or text):use_alt=False
         fontfile=accent if use_alt else font
         name=accent_face if use_alt else face
-        s=size+extra
-        width=plan.get('_game_width',w)
-        min_size=23 if width<w else size-4
+        if any(x in text for x in '{}\\\r\n'):raise ValueError('plain captions only')
         word=c.get('emphasis')
         special=role(c) in ('smash','snap','lime','comic')
-        def measure(sz):
-            main=ImageFont.truetype(str(font),min(sz,size))
-            accent_type=ImageFont.truetype(str(fontfile),sz)
-            if special and word:
-                before,_,after=text.partition(word)
-                return main.getlength(before+after)+accent_type.getlength(word)*1.06+len(word)*4
-            return accent_type.getlength(text)*(1.06 if special else 1)+(4*len(text) if role(c)=='snap' else 0)
-        while s>=min_size and measure(s)>width*.88:s-=1
-        if s<min_size:raise ValueError('split caption: '+text)
-        if width<w:c['_fit_scale']=s/(size+extra)
+        width=min(w,plan.get('_game_width',w))
+        normal_size,s,cut=fit_caption(text,word,size,extra,width,font,fontfile,role(c),h>w)
+        if cut:
+            text=text[:cut]+r'\N'+text[cut:]
         ypos=float(c.get('y',.76))
         if not .18<=ypos<=.89:raise ValueError('subtitle outside safe area')
+        if cut:ypos=min(.815,max(.20,ypos))
+        if width<w:
+            # Ensure a two-line cue stays within the central panel and off the frame edge.
+            ypos=min(.82,ypos)
         style=rf'\fn{name}\fs{s}\c&H{color}&'+anim
         word=c.get('emphasis')
         if word:
             if word not in text:raise ValueError('keyword absent: '+word)
-            if any(x in text for x in '{}\\\r\n'):raise ValueError('plain captions only')
             prefix,_,suffix=text.partition(word)
             if special:
                 # Lay out the full phrase once. Only the accent run receives transforms.
-                neutral=rf'\rBody\fn{face}\fs{min(s,size)}\c&HFFFFFF&'
+                neutral=rf'\rBody\fn{face}\fs{normal_size}\c&HFFFFFF&'
                 accent_style=rf'\rBody\fn{name}\fs{s}\c&H{color}&'+anim
                 tag=rf'{{\pos({w//2},{round(h*ypos)})\q2{neutral}}}'
                 lines.append(f'Dialogue: 0,{stamp(a)},{stamp(b)},Body,,0,0,0,,{tag}{prefix}{{{accent_style}}}{word}{{{neutral}}}{suffix}')

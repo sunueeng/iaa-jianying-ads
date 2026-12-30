@@ -48,7 +48,8 @@ def adapt(native,poster,workspace,draft):
     config['font']=str(next((native/'fonts').glob('caption.*')))
     if 'accent_font' in plan:config['accent_font']=str(next((native/'fonts').glob('accent.*'),Path(config['font'])))
     for c in config['captions']:
-        c['y']=(y+ch*c.get('y',.76))/h
+        # On a horizontal game framed vertically, keep the caption below the gameplay.
+        c['y']=(y+ch+84)/h if ch<h else (y+ch*c.get('y',.76))/h
     save(dest/'layout.json',dict(original=str(native),poster=str(poster),rect=[x,y,cw,ch],border=4,orientation=orientation))
     # Original processed shots have no baked-in subtitles/disclaimer.
     st.caption_file(config,native,dest,w,h,n)

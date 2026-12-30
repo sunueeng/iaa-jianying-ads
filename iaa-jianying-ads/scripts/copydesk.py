@@ -27,6 +27,38 @@ GENERIC = re.compile(r'^(?:大家好|今天给大家推荐|今天给大家介绍
 SELL = re.compile(r'极致体验|沉浸式体验|欲罢不能|老少皆宜|玩法简单易上手|快来下载体验|等你来挑战|精彩纷呈|海量关卡|无限可能|不容错过|前所未有的')
 
 
+# Distinguish a mechanic from a list of frame-specific anchors.
+COLOUR_ITEM=re.compile(r'^(?:这[个只辆块颗]?|那[个只辆块颗]?|一[个只辆块颗])?[红橙黄绿青蓝紫黑白粉灰](?:色的?|的)?[\u3400-\u9fff]{0,5}$')
+LOCATE=re.compile(r'(?:顺着|沿着|贴着|绕着|照着.{0,6}(?:轮廓|形状|图案|颜色|位置|方向)|对着.{0,6}(?:屏幕|图标|箭头)|挨着|从.+?[里边侧])|(?:底下|上方|下方|转角|角落|左边|右边|旁边|脚边|后面|前面|里头|头顶|正中间)')
+VISUAL_ACTION=re.compile(r'露(?:出|个)|滚到|蹦出|跳出|掉到|跑到|出现|冒出|飘过|从.+?钻出|摆在|落在|躲在')
+SEARCH_STEP=re.compile(r'(?:找[到出来齐一]|找$|捡|挑出|挑起|捡起|摆齐|一边扫|一遍扫|送回|放回|挪到|搬到|扫一|拖到|层层翻|钻进)')
+SPOT=re.compile(r'^(?:咦|诶|哎|快|你|大家|再|我们|我|然后|接着|往|朝|去|先|就|把|给|从|现在|还|又|再来|直接)*(?:这[边里儿个只辆块]|那[边里儿个只辆块]|看这|瞧这|左边|右边|上面|下面|拐角|往左|往右|中间|旁边)')
+def scene_checks(parts):
+    """Require review for clusters of visual cues, never for a lone control or prop."""
+    signals=[];evidence=[];reasons=[]
+    for c in parts:
+        flags=set()
+        if COLOUR_ITEM.fullmatch(c):flags.add('colour')
+        if LOCATE.search(c):flags.add('place')
+        if VISUAL_ACTION.search(c):flags.add('appearance')
+        if SEARCH_STEP.search(c):flags.add('step')
+        if SPOT.search(c) or SCREEN.search(c):flags.add('point')
+        signals.append(flags)
+    for i in range(len(parts)):
+        span=signals[i:i+6];rows=parts[i:i+6]
+        def count(tag):return sum(tag in f for f in span)
+        listed={row for row,f in zip(rows,span) if 'colour' in f}
+        why=None
+        if len(listed)>=3:why='连续报颜色和物件'
+        elif count('point')>=3:why='连续指着画面讲位置'
+        elif count('place')>=2 and count('step')>=2 and sum(bool(f) for f in span)>=3:why='依赖场景路线讲步骤'
+        elif count('appearance')>=2 and count('step')+count('place')+count('point')>=2:why='用一连串物件出场推动口播'
+        if why:
+            evidence=[row[:20] for row,f in zip(rows,span) if f]
+            reasons.append(why+'。把这段换成玩家为什么想试、试了才发现的笑点；保留真正有用的玩法')
+            break
+    return reasons,evidence
+
 def inspect_text(text):
     if not isinstance(text, str) or not norm(text):
         raise ValueError('文稿为空或没有可朗读字符')
@@ -74,7 +106,9 @@ def inspect_text(text):
         reasons.append('混入时间码或分镜标签，朗读前提取纯口播')
     if len(parts)>=5 and len(set(parts))<.55*len(parts):
         notices.append('反复念相同短句，核对是否有意回扣')
-    return dict(chars=len(norm(text)), han=han, signals=dict(sequence=linked, screen=screens, longest_chain=best),
+    frame_reasons,anchors=scene_checks(parts)
+    reasons.extend(frame_reasons)
+    return dict(chars=len(norm(text)), han=han, scene_evidence=anchors, signals=dict(sequence=linked, screen=screens, longest_chain=best),
                 examples=samples, revise=reasons, listen=notices)
 
 
@@ -169,6 +203,18 @@ def analyze(lines, sources=()):
             if len(tail) >= 6 and tail == t:
                 r['listen'].append(f'与第{j+1}稿结尾相同，尝试回扣本条开头')
         results.append(r)
+    # Catch a repeated *middle* even if each opening and ending is unique.
+    for j,t in enumerate(lines):
+        body=cut_text(t)[1]
+        if len(body)<35:continue
+        for i,other in enumerate(lines[:j]):
+            prev=cut_text(other)[1]
+            if len(prev)<35:continue
+            overlap=SequenceMatcher(None,prev,body,autojunk=False).find_longest_match()
+            if overlap.size>=14:
+                fragment=body[overlap.b:overlap.b+overlap.size]
+                results[j]['listen'].append(f'与第{i+1}稿中段重复“{fragment[:24]}”。核查是否只换了物件和开头，保留必要规则')
+                break
     return results
 
 

@@ -1,10 +1,12 @@
-# IAA 游戏剪辑 · V1.8.4 素材工作台版
+# IAA 游戏剪辑 · V1.8.5 素材工作台版
 
-**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.4.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
+**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.5.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
 
 由 Codex 看素材、写游戏口播、选镜头和完成横竖版剪辑。使用动能素材工作台的 Seed Audio 1.5 生成游戏解说和原创器乐配乐。沿用历史安装名 iaa-jianying-ads，**不需要剪映、剪映 MCP 或剪映字体缓存**。
 
-V1.8.4 将两次“生成音频”点击间隔设为至少 10 秒。单条与批量、口播与 BGM 共用本机计时。仍可重叠生成，查询、下载和收件不受该间隔限制。
+V1.8.5 加大横竖版口播字幕，限制缩字并按实机区域独立排版。写稿时先脱离画面写玩家的念头与包袱，配音前复查物件罗列、连续指路和重复的中段。
+
+将两次“生成音频”点击间隔设为至少 10 秒。单条与批量、口播与 BGM 共用本机计时。仍可重叠生成，查询、下载和收件不受该间隔限制。
 
 成片集中到交付日文件夹，按北京时间命名。例如 261229 里只有 720x1280 和 1280x720 两个文件夹。审片页、工程和其他资料留在外层。加 --zip 可生成可直接分发的同结构压缩包。
 

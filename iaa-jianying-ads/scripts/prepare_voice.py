@@ -1,7 +1,7 @@
 """Plan workbench speech and original score requests offline. Never spend credits."""
 import argparse,hashlib,json
 from pathlib import Path
-from copydesk import guard,lines_from,adjacent_events
+from copydesk import guard,lines_from,adjacent_events,norm
 MALE='普通话，二十多岁男玩家，明亮有颗粒感，近距离跟好友打游戏。第一句像发现了离谱的事，反问有笑意。讲操作时清楚流畅，翻车时短促破音，最后激将。保持连贯，避免新闻播报、持续大喊和广告腔。'
 FEMALE='普通话，二十多岁女玩家，清亮自然、有一点机灵的笑意，像跟熟人组队。开场抛挑战，讲玩法轻快利落，反转处短暂停顿后笑着改口，邀请对方下载时亲切干脆。不要夹嗓或播报腔。'
 MODEL='Seed Audio 1.5'
@@ -15,6 +15,15 @@ def make(lines,briefs,sources=(),review=None):
         if not all(str(b.get(k) or '').strip() for k in ('hook','play','joke','cta','music_prompt')):raise ValueError(f'第{j}条缺钩子、玩法、包袱、下载引导或原创音乐方向')
         if not line.startswith(b['hook']) or not line.endswith(b['cta']) or any(b[k] not in line for k in ('play','joke')):raise ValueError('说明应引用原稿中真实存在的短句')
         if '下载' not in b['cta'] and '安装' not in b['cta']:raise ValueError('明确邀请下载或安装')
+        note=(review or {}).get(str(j),{})
+        approved=(isinstance(note,dict) and note.get('sha256')==r['sha256']
+                  and isinstance(note.get('reason'),str) and len(norm(note['reason']))>=8)
+        if len(norm(line))>=55 and not approved:
+            play,joke=norm(b['play']),norm(b['joke'])
+            if not play or not joke or joke==play or (len(play)>12 and joke in play):
+                raise ValueError(f'第{j}条只把玩法或画面动作标成了包袱。写出玩家的意外、误判或反应')
+            if len(play)*2>=len(norm(line)):
+                raise ValueError(f'第{j}条玩法讲解占了至少一半，压缩到一个核心选择，补上玩家的真实反应')
         direction=(b.get('direction') or (FEMALE if b.get('voice')=='female' else MALE)).strip()
         if not direction or not b['music_prompt'].strip():raise ValueError('提示词为空')
         if any(mark in direction+line for mark in ('【台词】','【声音指令','【纯音乐')):raise ValueError('输入含重复的控制标签')
