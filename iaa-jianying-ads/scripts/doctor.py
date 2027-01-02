@@ -4,7 +4,7 @@ from pathlib import Path
 
 def probe(work,font=None,mp4_only=False):
     work=work.resolve()
-    issues=[];checks={'ego_browser':shutil.which('ego-browser'),'browser_status':'NOT_CHECKED','seed_audio':'NOT_CHECKED'}
+    issues=[];checks={'node':shutil.which('node'),'canvas_cli_cached':(Path.home()/'.cache'/'iaa-jianying-ads'/'cli'/'dn.cjs').is_file(),'desktop_worker':'NOT_CHECKED','ego_browser':shutil.which('ego-browser'),'browser_status':'NOT_CHECKED','seed_audio':'NOT_CHECKED'}
     def record(key,ok,help_text):
         checks[key]=bool(ok)
         if not ok:issues.append(help_text)
@@ -39,7 +39,7 @@ def probe(work,font=None,mp4_only=False):
         checks['free_GiB']=round(shutil.disk_usage(work).free/2**30,2)
     except OSError as e:record('workspace',False,'工作目录不可写 '+str(e))
     return dict(local_checks=checks,blocking_local=issues,editor='codex',mcp_required=False,
-                pending=['用 workbench.py connect 或受支持的浏览器验证工作台本人登录，再检查 Seed Audio 1.5 全能配音','核对制作代号、稿号和工作台回件','预览双版字幕、海报和成片'],ready_for_production=False)
+                pending=['用 seed_cli.py info 验证配对、目标项目及独立执行器；本地缓存不代表已经登录','核对制作代号、稿号和工作台回件','预览双版字幕、海报和成片'],ready_for_production=False)
 
 def require_local(work,draft):
     result=probe(work,mp4_only=not draft)
@@ -54,4 +54,3 @@ if __name__=='__main__':
     info=probe(a.workspace,font=a.font,mp4_only=a.mp4_only)
     print(json.dumps(info,ensure_ascii=False,indent=2))
     sys.exit(1 if info['blocking_local'] else 0)
-

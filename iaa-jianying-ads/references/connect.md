@@ -6,11 +6,25 @@
 
 只有登录或本人确认真的出现时才请组员操作。用户只做连接检查时，不问代号、不新建画布、不填稿、不提交生成。实际做片时先沿用本轮明确给出的代号，未给再问。只写文案连浏览器也不需要。
 
-## Codex 执行
+## 由 Codex 执行，组员只负责本人登录、目标和计费范围
 
-1. 定位实际加载的 iaa-jianying-ads/SKILL.md，确认 V1.8.5。若出现旧版，先定位同名副本和加载优先级，不同时使用两版。每批使用独立、只属于该用户的 WORK 目录，不能用 Skill 目录、共享盘或同事的工作目录。下文示例从 Skill 根目录执行，WORK 换成带引号的绝对路径。恢复原单时必须使用原 WORK。
-2. 找可用 Python 3.11+，包括 Codex 自带解释器。运行 python -B -X utf8 scripts/doctor.py WORK。检查 Pillow、NumPy、ffmpeg、ffprobe、libass、libx264、AAC、两款随包字体、可写目录和可用空间。渲染依赖缺失不妨碍单独测试连接。优先在 WORK/.venv 创建隔离环境并用同一个解释器执行 -m pip install -r requirements.txt，不替换全局依赖。FFmpeg 和 ffprobe 缺失时按用户设备和权限补齐或指向现有工具。doctor 只探测本地环境，ready_for_production=false 不能当登录失败。
-3. 线上工作台入口为 https://dn-img.vigame.cn/ 。优先使用当前会话已连接、确实支持同一工作台双音频节点和原件下载的官方工具。此前核对的动能画布 dn.cjs 0.3.0 只支持图、视频生成，CLI 配对不是前置步骤，不要为配音绑定它。若版本变化可先看 --help。随包 workbench.py 是本地网页操作助手，使用 ego-browser 的可见网页和本人登录态，不是官方生成 API。
+1. 定位本次加载的 iaa-jianying-ads/SKILL.md，确认 V1.9.1。使用本人独立工作目录 WORK，续作沿用原目录。命令从 Skill 根目录执行，WORK 换成实际绝对路径并加引号。纯写稿直接跳过。
+2. 先检查 Python 3.11+（优先 Codex 自带）、Node 22+ 和 PATH。Windows 可在本人主目录的 .cache/codex-runtimes/codex-primary-runtime/dependencies 下核实 python/python.exe 与 node/bin/node.exe，将可用二进制目录加入本进程 PATH。缺解释器时先补官方运行时，不改同事配置。先执行以下本地检查。
+
+       python -B -X utf8 scripts/onboard.py WORK
+
+3. 按 blocking_local 补齐。Pillow、NumPy 缺失时在 WORK 建 .venv，用同一个解释器 -m pip install -r requirements.txt。检查 ffmpeg 与 ffprobe 都能运行，需支持 libass、libx264、AAC。优先复用本机工具，缺失按设备权限从官方渠道安装。字体或许可缺失时从同版完整包恢复 assets，不能用默认字体顶替。目录要可写、留足中间文件空间。只缺渲染依赖时仍可独立检查连接。需要本地语音识别时先查可用工具和模型，缺少时按实听逐句标时并校验，不能按字数假造发声时间。
+4. 缺客户端或仍是旧 r422 时按 [官方接入说明](cli.md) 核对版本后加 --install-client，由 Codex 下载官方文件，校验本版摘要，备份已知旧版，其他版本停留原状。收到版本变化时重新核实兼容性。已有已验客户端直接用下式，不反复安装。
+
+       python -B -X utf8 scripts/onboard.py WORK --online
+
+5. 看 workbench.next。仅设备未配对时才走官方配对，已有授权不扩大。首次只查连接到此即可。做片先核实目标，补 --project PROJECT 再检查。archive_access 只说明设备和项目已核对，不能保证某个原件存在。worker 未就绪时仍可取归档。awaiting_approval 请本人查看独立授权窗口，不要连续拉起。ready 后再按项目查看模型和核价。generation_permission 是设备权限，计费仍按本轮用户范围。ready_for_production 在环境检查时恒为 false，不能当成登录失败。
+6. 完成后只报可用的部分、缺哪一步、下一步由谁操作。首次试剪依次做一条无画面口播、授权轨道、原件试听、校时、清洁、首样、双版复核。已经授权整批时按批发单，首样不阻塞提交。断点续做先按 workbench.py status WORK 核对。
+
+## 以下仅限用户明确选择网页模式
+
+如果用户允许网页模式且确认没有对应未知原单，再执行以下网页专用步骤。不能因 CLI 异常自动改用网页重发。
+
 4. 有 ego-browser 时先读本机对应 Skill 和 ego-browser skill 的当前操作说明。确认宿主准许这类网页操作。检查随包 canvas.mjs 后再通过 workbench.py 调用。只从可信安装目录运行。采用 Windows 本轮验证的 Node 脚本入口，无需另开桌面或模拟系统键鼠。助手将每轮脚本写入 WORK/.rounds，可能含文案，只供本机，禁止上传或复用提交脚本。
 5. 运行 python scripts/workbench.py connect WORK。只访问工作台首页，必要时点击“开始设计”。不提交需求，不开新项目。核实当前账号属于操作者，勿输出个人资料。若首页显示“个人中心”和本人项目区，记录 HOME_READY。首次账号没有历史项目时同时检查“新建项目/项目列表”。不要以显示登录页、连接成功的浏览器或账号有余额推断能生成。
 

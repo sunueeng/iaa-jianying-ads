@@ -32,6 +32,9 @@ def load_job(root,num):
         if spec.get('model')!=MODEL or spec.get('mode')!='全能配音':raise ValueError('使用新版 prepare_voice.py 生成双节点配置')
     if job['speech']['prompt']!=job['speech']['direction']+'\n【台词】'+text or not job['music'].get('is_instrumental'):
         raise ValueError('正文或配乐配置与预期不符')
+    if 'sfx' in job:
+        s=job['sfx']
+        if s.get('model')!=MODEL or s.get('mode')!='全能配音' or s.get('subtitles')!='关闭' or not s.get('event') or not s['prompt'].startswith('只生成一段约') or s['event'] not in s['prompt']:raise ValueError('音效配置错误')
     return job
 def check_download(p):
     if not p.is_file() or p.stat().st_size<1024:raise ValueError('未取得完整音频，请回到原节点下载')
@@ -67,7 +70,8 @@ def receipt(root,job,transcript):
         audio_review='listened',preflight_checked=True,voice_sha256=voice[2]['sha256'],music_sha256=music[2]['sha256'],
         ref_type='画布项目与下载文件摘要，非计费订单号')
 def status(root,job):
-    for tr in ('speech','music'):
+    for tr in ('speech','music','sfx'):
+        if tr not in job:continue
         req,media,dl=paths(root,job['id'],tr)
         stage='prepared'
         filled=root/(job['id']+'-'+tr+'.filled.json')
@@ -82,19 +86,22 @@ def status(root,job):
         if media.exists():stage='verify_download'
         if dl.exists():
             recorded(root,job,tr);stage='downloaded'
+        if req.exists() and read(req).get('transport')=='dn-cli':
+            print(tr,stage,'dn-cli',read(req).get('requestId'));continue
         print(tr,stage,read(req).get('node','') if req.exists() else read(filled).get('node','') if filled.exists() else '')
     if (root/(job['id']+'.receipt.json')).exists():print('receipt exists')
 def finalize_download(root,job,tr):
     req,media,dl=paths(root,job['id'],tr)
     if dl.exists():return recorded(root,job,tr)[2]
     q=read(req)
+    if q.get('transport')=='dn-cli':raise ValueError('CLI 回件请用 seed_cli.py collect 验证原件')
     if q['spec']!=spec_for(job,tr):raise ValueError('请求发生变化')
     meta=dict(project=project_id(q['project']),request_sha256=digest(req),**check_download(media))
     write(dl,meta)
     return meta
 def batch_items(root,project,ids,track,action):
     """Separate plans for one audio type. A request intent is never a retry ticket."""
-    if track not in ('speech','music') or not ids or len(ids)!=len(set(ids)) or len(ids)>10:
+    if track not in ('speech','music','sfx') or not ids or len(ids)!=len(set(ids)) or len(ids)>10:
         raise ValueError('请指定一种轨道和 1 到 10 个不重复的稿号')
     project=project_id(project)
     created=root/'created-project.json.id'
@@ -110,6 +117,7 @@ def batch_items(root,project,ids,track,action):
         req,media,dl=paths(root,num,track)
         prefix=num+'-'+track
         prepared=root/(prefix+'.filled.json')
+        if track not in job:raise ValueError('该稿没有指定音效，请先核实当前稿件和音效范围')
         spec=spec_for(job,track)
         item=dict(project=project,id=num,track=track,spec=spec,request=str(req),
                   prepared=str(prepared),media=str(media),ack=str(root/(prefix+'.ack.json')))
@@ -139,6 +147,8 @@ def run(args):
     action=args.action
     cfg=dict(action=action,project=None,page=args.page)
     if not re.fullmatch(r'p[1-9]\d*',args.page):raise ValueError('使用实际返回的页面标签')
+    if action in ('new','add','fill','dispatch','submit','download','collect','recover','subtitles') and any(read(f).get('transport')=='dn-cli' for f in root.glob('*.request.json')):
+        raise ValueError('本批是 CLI 原单，不能切网页重复提交或下载。使用 seed_cli.py collect')
     if action in ('dispatch','collect'):
         if args.id or args.node:raise ValueError('批量请用 --ids 明列本次稿号')
         items,skip=batch_items(root,args.project,args.ids,args.track,action)

@@ -91,6 +91,18 @@ def inspect_text(text):
     if han>=.7*len(norm(text)) and (han<115 or han>145):
         notices.append(f'中文 {han} 字，若目标约30秒请实测。允许自然短稿，别为字数加废话或慢放')
     tail=norm(text)[-36:]
+    if han>=42:
+        empty=re.compile(r'太(?:爽|好玩|有意思|解压|刺激)了|太(?:好玩|解压|刺激)了吧|好玩到停不下来|根本停不下来|真的很有趣|真的太上头了|我去|哈哈+|爽翻了|好家伙')
+        generic_end=re.search(r'(?:快来|赶紧|快去|赶快)?下载(?:体验|试试|试玩|挑战|玩玩|来玩)(?:一下|吧|哦|呀|啊)?$',tail)
+        if len(empty.findall(norm(text)))>=2 and generic_end and sum(bool(OP.search(c)) for c in parts)>=2:
+            reasons.append('感叹词夹着操作，结尾还可以换给任何游戏。换个玩家动机，让刚才的失误或得意变成下载理由')
+        elif generic_end:
+            notices.append('结尾偏通用，试听能否回扣这个玩法的一个具体挑战')
+        usable=[c for c in parts if len(c)>=3 and not empty.fullmatch(c)]
+        verbs=[c for c in usable if OP.search(c)]
+        if len(verbs)>=5 and 3*len(verbs)>=2*len(usable):
+            reasons.append('讲解动作过密。保留关键选择，听听玩家遇到什么意外，有什么想法')
+
     if len(norm(text))>=55 and not re.search(r'你|大家|谁来|敢不敢|来试|换人|挑战|试一|试试|比一|轮到|来玩|体验|下载|交给|拿去',tail):
         notices.append('收尾只顾自己玩了？试着把笑点递给观众，让他选、试或挑战')
     if han>=55 and not re.search(r'下载|安装|下一个玩|下一个试|下个玩|下个试',tail):

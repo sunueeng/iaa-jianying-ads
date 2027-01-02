@@ -192,6 +192,9 @@ def mix(plan,base,folder,n):
         start=cue_start(c);dur=min(n-start,c['frames'])
         if dur<1 or start<0:raise ValueError(c)
         f=path(base,c['file']);target=folder/f'cue{i}.wav'
+        if c.get('sha256'):
+            from workbench import digest
+            if digest(Path(f))!=c['sha256']:raise ValueError('试听后音效文件已改变')
         run('-ss',c.get('in',0),'-i',f,'-vn','-af',f'apad,afade=t=out:st={max(0,dur/30-.025)}:d=0.025','-t',dur/30+.06,'-ar',48000,'-ac',2,target)
         tracks.append(('cue',target,start,dur,c['db']))
     for i,(_,f,a,d,db) in enumerate(tracks):
@@ -293,6 +296,3 @@ def main():
     if report['errors'] or report['frames']!=n:raise ValueError('media validation failed')
     if args.draft:draft(folder,plan,w,h,n,tracks)
 if __name__=='__main__':main()
-
-
-

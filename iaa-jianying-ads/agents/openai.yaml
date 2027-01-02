@@ -1,4 +1,4 @@
 interface:
-  display_name: "IAA 游戏剪辑 · 工作台版"
-  short_description: "首次检查工作台连接，Seed Audio 双轨生成，Codex 负责口播策划与横竖混剪"
-  default_prompt: "请用 $iaa-jianying-ads 先检查素材工作台连接，再按这批游戏素材做横竖版广告，用 Seed Audio 1.5 生成配音和原创纯音乐。"
+  display_name: "IAA 游戏剪辑 · 工作台 CLI"
+  short_description: "先写能独立听的试玩口播，按需自检工作台、分轨配音与音效，再由 Codex 完成横竖混剪"
+  default_prompt: "请用 $iaa-jianying-ads 按本次需求处理。只写稿时先读同玩法不同写法的范文。做片时先检查环境和原单，按玩家动机写口播，确认授权范围后再配音与混剪。"

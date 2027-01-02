@@ -1,45 +1,41 @@
-# IAA 游戏剪辑 · V1.8.5 素材工作台版
+# IAA 游戏剪辑 · V1.9.1
 
-**[下载最新安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/latest/download/iaa-jianying-ads-v1.8.5.zip)** · [组员首次使用](组员首次使用.txt) · [连接检查](iaa-jianying-ads/references/connect.md) · [配音与 BGM](iaa-jianying-ads/references/seed.md)
+**[下载 V1.9.1 安装包](https://github.com/sunueeng/iaa-jianying-ads/releases/download/v1.9.1/iaa-jianying-ads-v1.9.1.zip)** · [首次使用](组员首次使用.txt) · [连接排查](iaa-jianying-ads/references/connect.md) · [模型与音效](iaa-jianying-ads/references/performance.md)
 
-由 Codex 看素材、写游戏口播、选镜头和完成横竖版剪辑。使用动能素材工作台的 Seed Audio 1.5 生成游戏解说和原创器乐配乐。沿用历史安装名 iaa-jianying-ads，**不需要剪映、剪映 MCP 或剪映字体缓存**。
-
-V1.8.5 加大横竖版口播字幕，限制缩字并按实机区域独立排版。写稿时先脱离画面写玩家的念头与包袱，配音前复查物件罗列、连续指路和重复的中段。
-
-将两次“生成音频”点击间隔设为至少 10 秒。单条与批量、口播与 BGM 共用本机计时。仍可重叠生成，查询、下载和收件不受该间隔限制。
-
-成片集中到交付日文件夹，按北京时间命名。例如 261229 里只有 720x1280 和 1280x720 两个文件夹。审片页、工程和其他资料留在外层。加 --zip 可生成可直接分发的同结构压缩包。
-
-支持先提交整批配音，再统一收件。上一条受理且间隔已满后，即使仍在排队也可提交下一条。配乐按独立授权分批处理。平台实际并发数由工作台决定。见 [批量音频操作](iaa-jianying-ads/references/seed.md)。已认可的成片保留原件，只生成缺少的创意。升级到新窗口后可先做一次免生成自检。
+由 Codex 写口播、混剪、配字幕、设计音效和导出横竖版。安装名沿用 iaa-jianying-ads。无需剪映或 MCP，默认走动能工作台官方 CLI，无需控制 Chrome。首次设备配对或登录过期可能需要本人在官方窗口确认。
 
 ## 第一次使用
 
-把上面的发行版 ZIP 原样交给 Codex，并发送这句话。
+把安装包交给 Codex，按 [首次使用](组员首次使用.txt) 安装到本人技能目录。更新前保留原工作目录和个人范文。新开对话发送
 
-> 请安装或升级附件里的 iaa-jianying-ads，备份同名旧版，保留个人范文。读取新版 SKILL.md 和 references/connect.md，检查本地渲染环境并连接动能素材工作台。只做连接自检，不新建项目、不付费生成。如果需要登录，把工作台官方页面交给我操作。
+> $iaa-jianying-ads 首次自检。请按 references/connect.md 检查本机工具和工作台 CLI 连接。只做检查，不创建项目、不生成素材、不启动旧队列。
 
-首次登录请在 [动能素材工作台](https://dn-img.vigame.cn/) 使用本人账号。登录信息不要发给 Codex。首页可用、画布权限、音频入口和真实生成分别核验。随包助手操作浏览器可见界面，需要 ego-browser 或有相同能力的授权浏览器。画布 CLI 0.3.0 无独立音频命令，无需为配音配对。
+推荐 Python 3.11+、Node.js 22+、FFmpeg 和 ffprobe。工具、字体、编码、配对、项目与独立执行器分开检查。首次缺客户端可由 Codex 用 onboard.py --install-client 下载与本版摘要一致的官方文件。授权只在[动能官方连接页](https://dn-img.vigame.cn/api/canvas-v2/cli/index.html)及其官方授权窗口完成。无需共享凭据、私有项目或本机配置。
 
-## 开始制作
+## 先试写稿
 
-> 请用 $iaa-jianying-ads 处理我提供的游戏素材，先写 3 个有反差的吸量开头，选出最好的一条写完整稿。梗要能讲明白玩法，结尾引导下载。先只给文案。
+> $iaa-jianying-ads 按住蓄力，松手跳到下一个平台，按得越久跳得越远。写三条不同笑点的完整口播，约 30 秒，只给文案。
 
-> 请用 $iaa-jianying-ads 制作一条约 30 秒的游戏广告，横竖各一版。我的制作代号是【填写】。授权本批在素材工作台调用 Seed Audio 1.5 生成一条配音和一首原创纯音乐。由 Codex 剪辑，保留分轨工程。提交结果不明只查原单。
+只写稿无需配对。先看[同玩法不同写法](iaa-jianying-ads/references/first-draft.md)，先让人想玩，中段用一个关键选择讲出玩家的误判、得意或窘态，最后把包袱接成下载邀请。配音前检查动作堆叠、通用口号和同批重复，定稿后才选镜。
 
-生成按本人工作台实际用量计费。同一创意两版共用一对音轨。片内实机原速优先，按完整语意和动作混剪。交付为 MP4、H.264、恒定 30 fps、AAC，包含 720×1280 与 1280×720。分轨项目使用 timeline.json 和 ASS，局部效果预渲染。发行包包含开源字体及许可，不包含账号、原画布、团队素材、音频或私人原稿。
+## 做片与续作
 
-## 环境与验证
+> $iaa-jianying-ads 用我给的素材做一条约 30 秒的游戏广告，横竖各一版。我的代号是【填写】。先核对画布和音频报价，保留分轨工程，遇到不明状态查原单。
 
-推荐 Windows、Python 3.11+、Pillow、NumPy、带 libass、libx264 和 AAC 的 FFmpeg 与 ffprobe。纯写稿不需要浏览器登录。只在独立环境安装依赖。
+- [官方 CLI 流程](iaa-jianying-ads/references/cli.md)适配 r436。可分别准备 Seed Audio 1.5 口播、指定的原创器乐和短拟音。六种表演方向用于写提示词，不能保证每条都有独立音色。MiniMax 2.8 HD、Turbo 列作候选，本版不向其发送生成请求。
+- 生成按本人账户实际用量计费。每类轨道单独核价、授权和提交。共用至少 10 秒间隔，每条等受理即可。超时只查原单，不跨通道重提。归档文件按项目、素材和摘要核对。原件未归档时可查同单本机备份或原执行器。首次实单需试听，申请 SRT 仍须验证内容。
+- 每个创意默认共用音轨，横竖版分开编号。交付日期文件夹只包含 720x1280 和 1280x720 两个子目录，成片为 H.264、恒定 30 fps、AAC。工程与审片材料留在外层。发行包内含字体和许可，未附工作台客户端、账号、私稿或素材。
 
-```sh
-python -m pip install -r iaa-jianying-ads/requirements.txt
-python iaa-jianying-ads/scripts/doctor.py work
-python -m unittest discover -s tests
-node tests/check_canvas.mjs
-node tests/check_dispatch.mjs
-```
+## 本地测试
+
+从仓库根目录使用同一解释器执行。离线测试不验证线上计费和生成质量。
+
+    python -m pip install -r iaa-jianying-ads/requirements.txt
+    python iaa-jianying-ads/scripts/onboard.py work
+    python -m unittest discover -s tests
+    node tests/check_canvas.mjs
+    node tests/check_dispatch.mjs
 
 [剪辑规则](iaa-jianying-ads/SKILL.md) · [原片清洁](iaa-jianying-ads/references/safety.md) · [字体和许可](iaa-jianying-ads/references/fonts.md) · [分轨重导](iaa-jianying-ads/references/run.md)
 
-投放前请核对产品素材和生成音频在目标地区与渠道的使用权限。
+投放前请确认产品素材和生成音频在目标地区与渠道的使用权限。
